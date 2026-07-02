@@ -1,0 +1,26 @@
+[
+    {
+        "id": 1,
+        "name": "Tomato Soup",
+        "category": "Soup",
+        "price": 79,
+        "veg": true,
+        "description": "Fresh tomato soup"
+    },
+    {
+        "id": 2,
+        "name": "Paneer Tikka",
+        "category": "Starter",
+        "price": 199,
+        "veg": true,
+        "description": "Paneer grilled in tandoor"
+    },
+    {
+        "id": 3,
+        "name": "Burger",
+        "category": "Main Course",
+        "price": 110,
+        "veg": true,
+        "description": "Veg burger with fries"
+    }
+]

@@ -1,0 +1,34 @@
+/* White Background */
+.stApp {
+    background-color: #FFFFFF;
+}
+
+/* Main text */
+html, body, [class*="css"] {
+    color: #333333;
+}
+
+/* Metric labels (Location, Timings, Rating, Contact) */
+[data-testid="stMetricLabel"] {
+    color: #666666 !important;
+    font-weight: 600;
+    font-size: 18px;
+}
+
+/* Metric values */
+[data-testid="stMetricValue"] {
+    color: #222222 !important;
+    font-weight: bold;
+    font-size: 28px;
+}
+/* Assistant message text */
+[data-testid="stChatMessageContent"] {
+    color: #222222 !important;
+}
+
+
+
+/* Chat input placeholder */
+textarea::placeholder {
+    color: #777777 !important;
+}

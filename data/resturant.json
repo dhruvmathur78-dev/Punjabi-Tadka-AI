@@ -1,0 +1,18 @@
+{
+  "name": "Punjabi Tadka",
+  "tagline": "Authentic Punjabi Taste",
+  "type": "Pure Veg Restaurant",
+  "description": "Punjabi Tadka is a famous pure veg Punjabi restaurant located in Raja Park, Jaipur.",
+  "address": "Near Panchwati Circle, Raja Park, Jaipur",
+  "timings": "11:00 AM - 11:00 PM",
+  "rating": "4.8",
+  "phone": "+91-9876543210",
+  "speciality": [
+    "Chur Chur Naan",
+    "Paneer Butter Masala",
+    "Amritsari Chole Kulche"
+  ],
+  "seating_capacity": 40,
+  "parking": true,
+  "home_delivery": true
+}
