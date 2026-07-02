@@ -3,7 +3,23 @@
 An AI-powered restaurant chatbot built using **Python, Streamlit, LangChain, and OpenAI**. It helps customers get instant answers about the restaurant, menu, timings, contact details, and FAQs.
 
 ---
+## 📸 Screenshots
 
+### Home
+
+![Home](screenshots/home.png)
+
+---
+
+### Chat
+
+![Chat](screenshots/chat.png)
+
+---
+
+### Menu
+
+![Menu](screenshots/menu.png)
 ## ✨ Features
 
 - 🤖 AI-powered chatbot
