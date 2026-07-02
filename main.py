@@ -23,10 +23,10 @@ def load_css():
 load_css()
 
 
-with open("data/resturant.json", "r") as file:
+with open("data/restaurant.json", "r") as file:
     restaurant = json.load(file)
 
-with open("data/Menu.json", "r")as file:
+with open("data/menu.json", "r")as file:
     Menu = json.load(file)
 
 import os
