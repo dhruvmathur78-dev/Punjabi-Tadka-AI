@@ -10,8 +10,10 @@ Punjabi Tadka is the demo restaurant. Any restaurant/cafe can be added.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import os
 
 import pandas as pd
 import streamlit as st
@@ -27,6 +29,7 @@ from restaurant_ai.auth import (
     save_users,
 )
 from restaurant_ai.chat_engine import answer_question, format_price
+from restaurant_ai.llm import DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, LLMConfig
 from restaurant_ai.storage import get_restaurant, load_data, new_restaurant, save_data
 
 st.set_page_config(
@@ -54,6 +57,8 @@ MENU_COLUMNS = [
     "name",
     "category",
     "price",
+    "price_half",
+    "price_full",
     "veg",
     "spice_level",
     "popular",
@@ -80,12 +85,13 @@ def clean_records(frame: pd.DataFrame, columns: list[str]) -> list[dict]:
         if not any(str(value).strip() for value in record.values()):
             continue
 
-        if "price" in record:
-            try:
-                price = float(record["price"] or 0)
-            except (TypeError, ValueError):
-                price = 0
-            record["price"] = int(price) if price.is_integer() else price
+        for price_column in ("price", "price_half", "price_full"):
+            if price_column in record:
+                try:
+                    price = float(record[price_column] or 0)
+                except (TypeError, ValueError):
+                    price = 0
+                record[price_column] = int(price) if price.is_integer() else price
         for boolean_column in ("veg", "popular", "available"):
             if boolean_column in record:
                 record[boolean_column] = bool(record[boolean_column])
@@ -96,6 +102,50 @@ def clean_records(frame: pd.DataFrame, columns: list[str]) -> list[dict]:
 def editor_frame(records: list[dict], columns: list[str]) -> pd.DataFrame:
     frame = pd.DataFrame(records, columns=columns)
     return frame.fillna("")
+
+
+def get_setting(name: str, default: str = "") -> str:
+    """Read a setting from environment first, then Streamlit Secrets."""
+
+    value = os.getenv(name, "")
+    if value:
+        return value
+    try:
+        return str(st.secrets.get(name, default))
+    except Exception:
+        return default
+
+
+def llm_config() -> LLMConfig:
+    return LLMConfig(
+        groq_api_key=get_setting("GROQ_API_KEY"),
+        groq_model=get_setting("GROQ_MODEL", DEFAULT_GROQ_MODEL),
+        gemini_api_key=get_setting("GEMINI_API_KEY") or get_setting("GOOGLE_API_KEY"),
+        gemini_model=get_setting("GEMINI_MODEL", DEFAULT_GEMINI_MODEL),
+    )
+
+
+def cached_answer(restaurant: dict, question: str, history: list[dict]) -> str:
+    """Cache answers per restaurant data version to save free API quota."""
+
+    if "answer_cache" not in st.session_state:
+        st.session_state.answer_cache = {}
+    data_version = hashlib.sha256(
+        json.dumps(restaurant, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    ).hexdigest()[:16]
+    cache_key = (
+        restaurant.get("id", ""),
+        data_version,
+        " ".join(question.strip().lower().split()),
+    )
+    if cache_key not in st.session_state.answer_cache:
+        st.session_state.answer_cache[cache_key] = answer_question(
+            restaurant,
+            question,
+            history=history,
+            llm_config=llm_config(),
+        )
+    return st.session_state.answer_cache[cache_key]
 
 
 # ---------------------------------------------------------------------------
@@ -130,6 +180,8 @@ with st.sidebar:
         "This ID will be used in Update 4, when the chatbot is embedded "
         "inside a restaurant website."
     )
+    st.caption(f"Smart AI: {llm_config().provider_label}")
+    st.caption("Local menu/FAQ answers work even without an API key.")
 
 restaurant = get_restaurant(data, selected_id)
 profile = restaurant.get("profile", {})
@@ -164,18 +216,25 @@ with chat_tab:
     st.write("Try one of these, or ask your own question:")
     suggestions = [
         "Show me the menu",
-        "Which dish is most popular?",
-        "What are your timings?",
-        "Is parking available?",
+        "Sabse accha dish kya hai?",
+        "Family dinner ke liye recommend karo",
+        "Veg dishes under ₹200",
+        "Kulcha menu dikhao",
+        "Restaurant kab band hota hai?",
     ]
-    suggestion_columns = st.columns(len(suggestions))
-    for column, suggestion in zip(suggestion_columns, suggestions):
-        if column.button(suggestion, key=f"suggestion-{selected_id}-{suggestion}"):
-            history.append({"role": "user", "content": suggestion})
-            history.append(
-                {"role": "assistant", "content": answer_question(restaurant, suggestion)}
-            )
-            st.rerun()
+    for row_start in range(0, len(suggestions), 3):
+        suggestion_columns = st.columns(3)
+        for column, suggestion in zip(
+            suggestion_columns, suggestions[row_start : row_start + 3]
+        ):
+            if column.button(suggestion, key=f"suggestion-{selected_id}-{suggestion}"):
+                answer = cached_answer(restaurant, suggestion, history)
+                history.append({"role": "user", "content": suggestion})
+                history.append({"role": "assistant", "content": answer})
+                st.rerun()
+    if history and st.button("Clear chat", key=f"clear-chat-{selected_id}"):
+        history.clear()
+        st.rerun()
 
     for message in history:
         with st.chat_message(message["role"]):
@@ -183,7 +242,7 @@ with chat_tab:
 
     question = st.chat_input(f"Ask anything about {profile.get('name', 'this restaurant')}...")
     if question:
-        answer = answer_question(restaurant, question)
+        answer = cached_answer(restaurant, question, history)
         history.append({"role": "user", "content": question})
         history.append({"role": "assistant", "content": answer})
         st.rerun()
@@ -195,8 +254,29 @@ with menu_tab:
     available_menu = [
         item for item in restaurant.get("menu", []) if item.get("available", True)
     ]
+    if available_menu:
+        categories = ["All categories"] + sorted(
+            {str(item.get("category") or "Menu") for item in available_menu}
+        )
+        filter_columns = st.columns(2)
+        chosen_category = filter_columns[0].selectbox(
+            "Category", categories, key=f"menu-category-{selected_id}"
+        )
+        search_text = filter_columns[1].text_input(
+            "Search dish", key=f"menu-search-{selected_id}"
+        ).strip().lower()
+        if chosen_category != "All categories":
+            available_menu = [
+                item for item in available_menu if item.get("category") == chosen_category
+            ]
+        if search_text:
+            available_menu = [
+                item
+                for item in available_menu
+                if search_text in str(item.get("name", "")).lower()
+            ]
     if not available_menu:
-        st.info("The admin has not added the menu yet.")
+        st.info("No dishes match. The admin may not have added this menu yet.")
     else:
         menu_rows = [
             {
@@ -442,7 +522,9 @@ with admin_tab:
                 column_config={
                     "name": st.column_config.TextColumn("Dish name", required=True),
                     "category": st.column_config.TextColumn("Category"),
-                    "price": st.column_config.NumberColumn("Price (₹)", min_value=0),
+                    "price": st.column_config.NumberColumn("Price / Half (₹)", min_value=0),
+                    "price_half": st.column_config.NumberColumn("Half price (₹)", min_value=0),
+                    "price_full": st.column_config.NumberColumn("Full price (₹)", min_value=0),
                     "veg": st.column_config.CheckboxColumn("Veg"),
                     "spice_level": st.column_config.SelectboxColumn(
                         "Spice level", options=["Mild", "Medium", "Spicy"]

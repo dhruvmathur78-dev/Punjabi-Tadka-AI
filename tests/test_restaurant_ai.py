@@ -22,13 +22,13 @@ class RestaurantAITest(unittest.TestCase):
         self.assertIn("Raja Park", answer_question(self.restaurant, "Where are you located?"))
         self.assertIn("Parking is available", answer_question(self.restaurant, "Is parking available?"))
         self.assertIn("Paneer Tikka", answer_question(self.restaurant, "Which dish is most popular?"))
-        self.assertIn("₹199", answer_question(self.restaurant, "What is the price of Paneer Tikka?"))
+        self.assertIn("₹219", answer_question(self.restaurant, "What is the price of Paneer Tikka?"))
 
     def test_price_and_veg_filter(self):
         answer = answer_question(self.restaurant, "Show veg dishes under 150")
-        self.assertIn("Tomato Soup", answer)
-        self.assertIn("Burger", answer)
-        self.assertNotIn("Paneer Tikka", answer)
+        self.assertIn("Chur Chur Naan", answer)
+        self.assertIn("Aloo Kulcha", answer)
+        self.assertNotIn("**Paneer Tikka**", answer)
 
     def test_unknown_question_does_not_invent(self):
         answer = answer_question(self.restaurant, "Do you have a swimming pool?")

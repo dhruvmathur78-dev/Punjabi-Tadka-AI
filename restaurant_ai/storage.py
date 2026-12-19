@@ -14,6 +14,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from restaurant_ai.demo_menu import build_demo_menu
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_FILE = BASE_DIR / "data" / "restaurants.json"
 
@@ -33,8 +35,8 @@ DEFAULT_DATA: dict[str, Any] = {
                 ),
                 "opening_time": "11:00 AM",
                 "closing_time": "11:00 PM",
-                "address": "Near Panchwati Circle, Raja Park, Jaipur",
-                "location_url": "",
+                "address": "Near Panchwati Circle, Raja Park, Jaipur, Rajasthan 302004",
+                "location_url": "https://maps.app.goo.gl/sMoTPZrfR6HPKgDCA",
                 "phone": "+91-9876543210",
                 "email": "",
                 "rating": "4.8",
@@ -45,74 +47,7 @@ DEFAULT_DATA: dict[str, Any] = {
                 "table_booking": True,
                 "booking_details": "For table booking, please call or WhatsApp the restaurant.",
             },
-            "menu": [
-                {
-                    "name": "Tomato Soup",
-                    "category": "Soup",
-                    "price": 79,
-                    "veg": True,
-                    "spice_level": "Mild",
-                    "popular": False,
-                    "available": True,
-                    "description": "Fresh tomato soup",
-                    "image_url": "",
-                },
-                {
-                    "name": "Paneer Tikka",
-                    "category": "Starter",
-                    "price": 199,
-                    "veg": True,
-                    "spice_level": "Medium",
-                    "popular": True,
-                    "available": True,
-                    "description": "Paneer grilled in tandoor",
-                    "image_url": "",
-                },
-                {
-                    "name": "Burger",
-                    "category": "Main Course",
-                    "price": 110,
-                    "veg": True,
-                    "spice_level": "Mild",
-                    "popular": False,
-                    "available": True,
-                    "description": "Veg burger with fries",
-                    "image_url": "",
-                },
-                {
-                    "name": "Paneer Butter Masala",
-                    "category": "Main Course",
-                    "price": 0,
-                    "veg": True,
-                    "spice_level": "Medium",
-                    "popular": True,
-                    "available": True,
-                    "description": "One of the restaurant specialities.",
-                    "image_url": "",
-                },
-                {
-                    "name": "Chur Chur Naan",
-                    "category": "Bread",
-                    "price": 0,
-                    "veg": True,
-                    "spice_level": "Mild",
-                    "popular": True,
-                    "available": True,
-                    "description": "One of the restaurant specialities.",
-                    "image_url": "",
-                },
-                {
-                    "name": "Amritsari Chole Kulche",
-                    "category": "Main Course",
-                    "price": 0,
-                    "veg": True,
-                    "spice_level": "Medium",
-                    "popular": True,
-                    "available": True,
-                    "description": "One of the restaurant specialities.",
-                    "image_url": "",
-                },
-            ],
+            "menu": build_demo_menu(),
             "faqs": [
                 {
                     "question": "Is parking available?",
@@ -194,7 +129,7 @@ def new_restaurant(data: dict[str, Any], name: str) -> dict[str, Any]:
             "opening_time": "11:00 AM",
             "closing_time": "11:00 PM",
             "address": "",
-            "location_url": "",
+            "location_url": "https://maps.app.goo.gl/sMoTPZrfR6HPKgDCA",
             "phone": "",
             "email": "",
             "rating": "",
