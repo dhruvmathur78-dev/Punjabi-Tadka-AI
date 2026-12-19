@@ -4,7 +4,28 @@ Restaurant AI is a chatbot that **any restaurant or cafe** can use. The admin
 adds the restaurant details, menu, popular dishes, and FAQs; customers ask
 questions and get answers from that restaurant's own data.
 
-Punjabi Tadka is included as the demo restaurant.
+Punjabi Tadka is included as the demo restaurant with a full 141-item menu.
+
+![Restaurant AI preview](screenshots/restaurant-ai-preview.svg)
+
+## Features
+
+- Standalone Streamlit app: chat, menu cards, order cart, table booking
+- Embeddable website widget: one script tag with restaurant ID
+- Separate admin login for each restaurant + main admin
+- Hindi/Hinglish smart chat, filters, and dish recommendations
+- Local answers first; Groq free API primary and Gemini backup for
+  open-ended questions, with safe fallback
+- FastAPI backend with server-side order price calculation
+- Private order/booking records, never committed to GitHub
+
+## Deployment
+
+See **[DEPLOYMENT.md](DEPLOYMENT.md)** for the full free deployment plan:
+Render for API/widget, Streamlit Community Cloud for standalone app/admin,
+then connect the widget to the Punjabi Tadka website and add the Groq key
+in deployment secrets at the end.
+
 
 ## Update 1 — Foundation
 
@@ -111,6 +132,24 @@ Admin Panel also generates this code for the logged-in restaurant.
 
 No Groq/Gemini key is sent to the browser. Keys stay in backend environment
 variables. Set `ALLOWED_ORIGINS` to restaurant website domains in production.
+
+## Update 5 — Deployment preparation
+
+- `render.yaml` for one-click Render free API deployment
+- `Procfile` and `Dockerfile` for other API hosts
+- `.streamlit/config.toml` green theme for standalone app
+- GitHub Actions test workflow
+- `DEPLOYMENT.md` step-by-step live deployment + website connection guide
+- Preview image in `screenshots/restaurant-ai-preview.svg`
+- Resume-ready project description below
+
+### Resume project line
+
+**Restaurant AI — Multi-Restaurant Chatbot Platform**  
+Built a standalone + website-embeddable AI assistant for restaurants/cafes
+using Python, Streamlit, FastAPI, and JavaScript, with separate admin logins,
+141-item demo menu, Hindi/Hinglish smart chat, order cart, table booking,
+Groq/Gemini free-API fallback, and a one-script-tag website widget.
 
 ## Run locally
 

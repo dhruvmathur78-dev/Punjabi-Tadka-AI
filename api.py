@@ -39,7 +39,7 @@ DEMO_FILE = BASE_DIR / "examples" / "embed-demo.html"
 app = FastAPI(
     title="Restaurant AI API",
     description="Public chat, menu, order-request and table-booking API for any restaurant/cafe website.",
-    version="0.4.0",
+    version="0.5.0",
 )
 
 # The widget must work on restaurant websites with other domains. For a real
@@ -115,6 +115,7 @@ def _call(function, *args, **kwargs):
 
 
 @app.get("/")
+@app.get("/health")
 def health() -> dict[str, Any]:
     return {
         "service": "Restaurant AI API",
