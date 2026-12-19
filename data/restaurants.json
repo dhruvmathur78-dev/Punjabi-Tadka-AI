@@ -1,0 +1,111 @@
+{
+  "restaurants": [
+    {
+      "id": "punjabi-tadka",
+      "profile": {
+        "name": "Punjabi Tadka",
+        "tagline": "Authentic Punjabi Taste",
+        "type": "Pure Veg Restaurant",
+        "description": "Punjabi Tadka is a famous pure veg Punjabi restaurant located in Raja Park, Jaipur.",
+        "opening_time": "11:00 AM",
+        "closing_time": "11:00 PM",
+        "address": "Near Panchwati Circle, Raja Park, Jaipur",
+        "location_url": "",
+        "phone": "+91-9876543210",
+        "email": "",
+        "rating": "4.8",
+        "seating_capacity": 40,
+        "parking": true,
+        "parking_details": "Parking is available.",
+        "home_delivery": true,
+        "table_booking": true,
+        "booking_details": "For table booking, please call or WhatsApp the restaurant."
+      },
+      "menu": [
+        {
+          "name": "Tomato Soup",
+          "category": "Soup",
+          "price": 79,
+          "veg": true,
+          "spice_level": "Mild",
+          "popular": false,
+          "available": true,
+          "description": "Fresh tomato soup",
+          "image_url": ""
+        },
+        {
+          "name": "Paneer Tikka",
+          "category": "Starter",
+          "price": 199,
+          "veg": true,
+          "spice_level": "Medium",
+          "popular": true,
+          "available": true,
+          "description": "Paneer grilled in tandoor",
+          "image_url": ""
+        },
+        {
+          "name": "Burger",
+          "category": "Main Course",
+          "price": 110,
+          "veg": true,
+          "spice_level": "Mild",
+          "popular": false,
+          "available": true,
+          "description": "Veg burger with fries",
+          "image_url": ""
+        },
+        {
+          "name": "Paneer Butter Masala",
+          "category": "Main Course",
+          "price": 0,
+          "veg": true,
+          "spice_level": "Medium",
+          "popular": true,
+          "available": true,
+          "description": "One of the restaurant specialities.",
+          "image_url": ""
+        },
+        {
+          "name": "Chur Chur Naan",
+          "category": "Bread",
+          "price": 0,
+          "veg": true,
+          "spice_level": "Mild",
+          "popular": true,
+          "available": true,
+          "description": "One of the restaurant specialities.",
+          "image_url": ""
+        },
+        {
+          "name": "Amritsari Chole Kulche",
+          "category": "Main Course",
+          "price": 0,
+          "veg": true,
+          "spice_level": "Medium",
+          "popular": true,
+          "available": true,
+          "description": "One of the restaurant specialities.",
+          "image_url": ""
+        }
+      ],
+      "faqs": [
+        {
+          "question": "Is parking available?",
+          "answer": "Yes, parking is available.",
+          "keywords": "parking, car, bike, vehicle"
+        },
+        {
+          "question": "Do you offer home delivery?",
+          "answer": "Yes, home delivery is available. Please call the restaurant to order.",
+          "keywords": "delivery, home delivery, order"
+        },
+        {
+          "question": "How can I book a table?",
+          "answer": "For table booking, please call or WhatsApp the restaurant with your name and number of people.",
+          "keywords": "book, booking, table, reservation, reserve"
+        }
+      ]
+    }
+  ]
+}

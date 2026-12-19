@@ -1,16 +1,6 @@
-# Virtual Environment
-.venv/
-
-# Environment Variables
 .env
-
-# PyCharm
-.idea/
-
-# Python Cache
+.streamlit/secrets.toml
+data/admin_users.json
 __pycache__/
 *.pyc
-
-# OS Files
-.DS_Store
-Thumbs.db
+.venv/

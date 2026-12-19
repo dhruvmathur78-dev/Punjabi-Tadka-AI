@@ -1,126 +1,71 @@
-# 🍽️ Punjabi Tadka AI
+# 🍽️ Restaurant AI
 
-An AI-powered restaurant chatbot built using **Python, Streamlit, LangChain, and OpenAI**. It helps customers get instant answers about the restaurant, menu, timings, contact details, and FAQs.
+Restaurant AI is a chatbot that **any restaurant or cafe** can use. The admin
+adds the restaurant details, menu, popular dishes, and FAQs; customers ask
+questions and get answers from that restaurant's own data.
 
----
-## 📸 Screenshots
+Punjabi Tadka is included as the demo restaurant.
 
-### Home
+## Update 1 — Foundation
 
-![Home](screenshots/home.png)
+- General restaurant/cafe data structure (not fixed to one restaurant)
+- Separate admin login for each restaurant, plus one main (super) admin
+- Admin Panel: profile, opening/closing time, address, location link,
+  parking, delivery, table booking, menu table, popular dishes, FAQs
+- Add a new restaurant/cafe from the Admin Panel
+- Standalone customer chat + menu page
+- Chat answers from admin data only — no API key needed in this update
+- Chat brain (`restaurant_ai/chat_engine.py`) is separate from the Streamlit
+  screen, so the same brain can power a website widget later
 
----
-
-### Chat
-
-![Chat](screenshots/chat.png)
-
----
-
-### Menu
-
-![Menu](screenshots/menu.png)
-## ✨ Features
-
-- 🤖 AI-powered chatbot
-- 🍛 Restaurant menu information
-- 📍 Restaurant details
-- 🕒 Opening & closing timings
-- 📞 Contact information
-- ❓ FAQ support
-- 📂 JSON-based knowledge base
-- 💬 Clean Streamlit interface
-
----
-
-## 🛠️ Tech Stack
-
-- Python
-- Streamlit
-- LangChain
-- OpenAI API
-- JSON
-- CSS
-
----
-
-## 📁 Project Structure
-
-```
-Punjabi-Tadka-AI/
-│
-├── assets/
-│   ├── background/
-│   ├── logos/
-│
-├── css/
-│   └── style.css
-│
-├── data/
-│   ├── menu.json
-│   ├── restaurant.json
-│   └── faq.json
-│
-├── main.py
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
-
----
-
-## 🚀 Installation
-
-### Clone Repository
-
-```bash
-git clone https://github.com/dhruvmathur78-dev/Punjabi-Tadka-AI.git
-```
-
-### Move inside the project
-
-```bash
-cd Punjabi-Tadka-AI
-```
-
-### Install dependencies
+## Run locally
 
 ```bash
 pip install -r requirements.txt
-```
-
-### Add your OpenAI API Key
-
-Create a `.env` file:
-
-```env
-OPENAI_API_KEY=your_api_key_here
-```
-
-### Run the chatbot
-
-```bash
 streamlit run main.py
 ```
 
----
+## Admin logins
 
-## 📌 Future Improvements
+The first time the app runs, the Admin Panel asks you to create the **main
+(super) admin**. The main admin can manage every restaurant and create a
+**separate login for each restaurant admin**.
 
-- 🍕 Dish Images
-- 💳 Online Ordering
-- 📱 Responsive Design
-- 🌐 Multi-language Support
-- 📍 Google Maps Integration
-- 🎙️ Voice Assistant
+- A restaurant admin can edit only their own restaurant.
+- The main admin can edit all restaurants and create new restaurants/logins.
+- Passwords are stored only as salted PBKDF2 hashes in
+  `data/admin_users.json`.
+- `data/admin_users.json` is in `.gitignore` and must never be committed to
+  GitHub or shared.
+- Before real restaurants use this, move users/data to a proper database and
+  auth service, because free Streamlit Cloud file storage can reset.
 
----
+## Project structure
 
-## 👨‍💻 Author
+```text
+Restaurant-AI/
+├── main.py                        # Streamlit app: chat, menu, admin panel
+├── restaurant_ai/
+│   ├── auth.py                    # Separate admin logins + permissions
+│   ├── chat_engine.py             # Chat brain (reusable for website widget)
+│   └── storage.py                 # JSON load/save + demo restaurant
+├── data/
+│   ├── restaurants.json           # Restaurant profiles, menus, FAQs
+│   └── admin_users.json           # Local only, gitignored, password hashes
+├── tests/
+│   ├── test_restaurant_ai.py
+│   └── test_auth.py
+└── requirements.txt
+```
 
-**Dhruv Mathur**
+## Coming next
 
-MCA Student | AI & Python Developer
+- Update 2: smarter chat (filters, recommendations, Hindi/Hinglish, free LLM API)
+- Update 3: order cart, table booking, menu cards
+- Update 4: embeddable website widget + backend API
+- Update 5: free deployment, screenshots, live demo
 
-GitHub:
-https://github.com/dhruvmathur78-dev
+## Author
+
+**Dhruv Mathur** — MCA Student | AI & Python Developer  
+GitHub: https://github.com/dhruvmathur78-dev
