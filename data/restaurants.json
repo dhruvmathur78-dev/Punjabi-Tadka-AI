@@ -1864,12 +1864,12 @@
         },
         {
           "question": "Do you offer home delivery?",
-          "answer": "Yes, home delivery is available. Please call the restaurant to order.",
+          "answer": "Yes, home delivery is available. You can add dishes from the Menu tab and place an order request from the Order tab.",
           "keywords": "delivery, home delivery, order"
         },
         {
           "question": "How can I book a table?",
-          "answer": "For table booking, please call or WhatsApp the restaurant with your name and number of people.",
+          "answer": "You can request a table from the Book Table tab with your name, phone, date, time, and number of guests. The restaurant will confirm it.",
           "keywords": "book, booking, table, reservation, reserve"
         }
       ]

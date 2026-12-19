@@ -1,7 +1,7 @@
-"""Restaurant AI — standalone app (Update 1).
+"""Restaurant AI — standalone app (Updates 1-3).
 
 One app, two sides:
-- Customer side: chat + menu for the selected restaurant/cafe.
+- Customer side: chat, menu cards, order cart, and table booking.
 - Admin side: the restaurant admin adds/edits profile, timings, menu table,
   popular dishes, and FAQs. The chatbot answers from that data only.
 
@@ -14,6 +14,7 @@ import hashlib
 import json
 import math
 import os
+from datetime import date, time, timedelta
 
 import pandas as pd
 import streamlit as st
@@ -30,6 +31,28 @@ from restaurant_ai.auth import (
 )
 from restaurant_ai.chat_engine import answer_question, format_price
 from restaurant_ai.llm import DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, LLMConfig
+from restaurant_ai.orders import (
+    BOOKING_STATUSES,
+    ORDER_STATUSES,
+    add_to_cart,
+    cart_count,
+    cart_items,
+    cart_total,
+    dish_variants,
+    format_money,
+    parse_add_request,
+    set_cart_quantity,
+    validate_booking,
+)
+from restaurant_ai.records import (
+    BOOKINGS_FILE,
+    ORDERS_FILE,
+    create_booking,
+    create_order,
+    list_bookings,
+    list_orders,
+    update_status,
+)
 from restaurant_ai.storage import get_restaurant, load_data, new_restaurant, save_data
 
 st.set_page_config(
@@ -45,8 +68,14 @@ st.markdown(
     .block-container { max-width: 1100px; padding-top: 2rem; }
     .restaurant-ai-title { text-align: center; color: #1B5E20; margin-bottom: 0; }
     .restaurant-ai-subtitle { text-align: center; color: #4CAF50; margin-top: 0.25rem; }
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        border-radius: 16px;
+    }
+    .stButton > button { border-radius: 999px; min-height: 2.6rem; }
     @media (max-width: 640px) {
-        .block-container { padding-left: 1rem; padding-right: 1rem; }
+        .block-container { padding-left: 0.8rem; padding-right: 0.8rem; }
+        .restaurant-ai-title { font-size: 2rem; }
+        .stButton > button { width: 100%; }
     }
     </style>
     """,
@@ -148,6 +177,48 @@ def cached_answer(restaurant: dict, question: str, history: list[dict]) -> str:
     return st.session_state.answer_cache[cache_key]
 
 
+def get_cart(restaurant_id: str) -> dict:
+    """One cart per restaurant, kept only in this browser session."""
+
+    if "carts" not in st.session_state:
+        st.session_state.carts = {}
+    return st.session_state.carts.setdefault(restaurant_id, {})
+
+
+def handle_chat_question(restaurant: dict, question: str, history: list[dict]) -> str:
+    """Chat actions first (cart/booking), then normal smart answers."""
+
+    text = question.strip().lower()
+    cart = get_cart(restaurant.get("id", ""))
+    if any(phrase in text for phrase in ("show cart", "my cart", "mera cart", "cart dikhao")):
+        if not cart:
+            return "Your cart is empty. Add dishes from the **Menu** tab, or say: `Add 2 Chur Chur Naan to cart`."
+        lines = [
+            f"- **{item['name']}** ({item['variant']}) × {item['quantity']} — {format_money(item['line_total'])}"
+            for item in cart_items(cart)
+        ]
+        return "Your cart:\n" + "\n".join(lines) + f"\n\n**Total: {format_money(cart_total(cart))}**\n\nOpen the **Order** tab to place the order request."
+    parsed = parse_add_request(question, restaurant.get("menu", []))
+    if parsed:
+        item, variant, quantity = parsed
+        try:
+            added = add_to_cart(cart, item, variant, quantity)
+        except ValueError as error:
+            return str(error)
+        return (
+            f"Added **{added['name']}** ({added['variant']}) × {quantity} to your cart. "
+            f"Cart total is now **{format_money(cart_total(cart))}**. "
+            "Open the **Order** tab to place the order request."
+        )
+    if any(word in text for word in ("table book", "book a table", "book table", "reservation", "table booking")):
+        return (
+            "You can request a table from the **Book Table** tab. "
+            "Add your name, phone, date, time, and guests; the restaurant will confirm it."
+        )
+    return cached_answer(restaurant, question, history)
+
+
+
 # ---------------------------------------------------------------------------
 # Load data and choose a restaurant
 # ---------------------------------------------------------------------------
@@ -182,6 +253,12 @@ with st.sidebar:
     )
     st.caption(f"Smart AI: {llm_config().provider_label}")
     st.caption("Local menu/FAQ answers work even without an API key.")
+    sidebar_cart = st.session_state.get("carts", {}).get(selected_id, {})
+    if sidebar_cart:
+        st.success(
+            f"🛒 Cart: {cart_count(sidebar_cart)} item(s) • "
+            f"{format_money(cart_total(sidebar_cart))}"
+        )
 
 restaurant = get_restaurant(data, selected_id)
 profile = restaurant.get("profile", {})
@@ -203,7 +280,9 @@ metric_columns[1].metric("📍 Address", profile.get("address") or "Not added")
 metric_columns[2].metric("⭐ Rating", profile.get("rating") or "Not added")
 metric_columns[3].metric("☎ Contact", profile.get("phone") or "Not added")
 
-chat_tab, menu_tab, admin_tab = st.tabs(["💬 Customer Chat", "🍛 Menu", "⚙️ Admin Panel"])
+chat_tab, menu_tab, order_tab, booking_tab, admin_tab = st.tabs(
+    ["💬 Chat", "🍛 Menu", "🛒 Order", "📅 Book Table", "⚙️ Admin Panel"]
+)
 
 # ---------------------------------------------------------------------------
 # Customer chat
@@ -219,8 +298,8 @@ with chat_tab:
         "Sabse accha dish kya hai?",
         "Family dinner ke liye recommend karo",
         "Veg dishes under ₹200",
-        "Kulcha menu dikhao",
-        "Restaurant kab band hota hai?",
+        "Add 2 Chur Chur Naan to cart",
+        "Table book karna hai",
     ]
     for row_start in range(0, len(suggestions), 3):
         suggestion_columns = st.columns(3)
@@ -228,7 +307,7 @@ with chat_tab:
             suggestion_columns, suggestions[row_start : row_start + 3]
         ):
             if column.button(suggestion, key=f"suggestion-{selected_id}-{suggestion}"):
-                answer = cached_answer(restaurant, suggestion, history)
+                answer = handle_chat_question(restaurant, suggestion, history)
                 history.append({"role": "user", "content": suggestion})
                 history.append({"role": "assistant", "content": answer})
                 st.rerun()
@@ -242,7 +321,7 @@ with chat_tab:
 
     question = st.chat_input(f"Ask anything about {profile.get('name', 'this restaurant')}...")
     if question:
-        answer = cached_answer(restaurant, question, history)
+        answer = handle_chat_question(restaurant, question, history)
         history.append({"role": "user", "content": question})
         history.append({"role": "assistant", "content": answer})
         st.rerun()
@@ -278,19 +357,208 @@ with menu_tab:
     if not available_menu:
         st.info("No dishes match. The admin may not have added this menu yet.")
     else:
-        menu_rows = [
-            {
-                "Dish": item.get("name", ""),
-                "Category": item.get("category", ""),
-                "Price": format_price(item),
-                "Veg / Non-veg": "Veg" if item.get("veg", True) else "Non-veg",
-                "Spice": item.get("spice_level", ""),
-                "Popular": "⭐" if item.get("popular") else "",
-                "Description": item.get("description", ""),
-            }
-            for item in available_menu
-        ]
-        st.dataframe(pd.DataFrame(menu_rows), width="stretch", hide_index=True)
+        cart = get_cart(selected_id)
+        if cart:
+            st.success(
+                f"🛒 Cart: {cart_count(cart)} item(s) • {format_money(cart_total(cart))} "
+                "— open the Order tab to place your order request."
+            )
+        shown_menu = available_menu
+        if len(shown_menu) > 24:
+            st.caption(
+                f"Showing first 24 of {len(shown_menu)} dishes. "
+                "Use search or category to see more."
+            )
+            shown_menu = shown_menu[:24]
+        for row_start in range(0, len(shown_menu), 3):
+            card_columns = st.columns(3)
+            for column, item in zip(card_columns, shown_menu[row_start : row_start + 3]):
+                with column:
+                    with st.container(border=True):
+                        if item.get("image_url"):
+                            st.image(item["image_url"], width="stretch")
+                        popular_star = " ⭐" if item.get("popular") else ""
+                        st.markdown(f"### {item.get('name', '')}{popular_star}")
+                        st.caption(
+                            f"{item.get('category', 'Menu')} • "
+                            f"{'🟢 Veg' if item.get('veg', True) else '🔴 Non-veg'} • "
+                            f"{item.get('spice_level', 'Medium')} spice"
+                        )
+                        if item.get("description"):
+                            st.write(item["description"])
+                        st.markdown(f"**{format_price(item)}**")
+                        variants = dish_variants(item)
+                        safe_key = "".join(
+                            char if char.isalnum() else "-"
+                            for char in str(item.get("name", "dish")).lower()
+                        )
+                        if variants:
+                            variant_labels = [
+                                f"{name} — {format_money(price)}" for name, price in variants
+                            ]
+                            chosen_label = st.selectbox(
+                                "Size",
+                                variant_labels,
+                                key=f"variant-{selected_id}-{safe_key}",
+                                label_visibility="collapsed",
+                            )
+                            chosen_variant = variants[variant_labels.index(chosen_label)][0]
+                            quantity = st.number_input(
+                                "Quantity",
+                                min_value=1,
+                                max_value=20,
+                                value=1,
+                                key=f"qty-{selected_id}-{safe_key}",
+                            )
+                            if st.button(
+                                "Add to cart",
+                                key=f"add-{selected_id}-{safe_key}",
+                                type="primary",
+                            ):
+                                add_to_cart(cart, item, chosen_variant, int(quantity))
+                                st.success(
+                                    f"Added {item.get('name')} × {int(quantity)}. "
+                                    f"Cart total: {format_money(cart_total(cart))}"
+                                )
+                                st.rerun()
+                        else:
+                            st.caption("Price is MRP / not added, so online cart is not available for this item.")
+
+
+
+# ---------------------------------------------------------------------------
+# Order cart
+# ---------------------------------------------------------------------------
+with order_tab:
+    cart = get_cart(selected_id)
+    st.subheader(f"Your order — {profile.get('name', 'Restaurant')}")
+    if not cart:
+        st.info("Your cart is empty. Add dishes from the Menu tab, or ask in Chat: “Add 2 Chur Chur Naan to cart”.")
+    else:
+        for item in cart_items(cart):
+            row = st.columns([4, 2, 2, 1])
+            row[0].markdown(
+                f"**{item['name']}** ({item['variant']})  \n"
+                f"{format_money(item['unit_price'])} each"
+            )
+            new_quantity = row[1].number_input(
+                "Quantity",
+                min_value=0,
+                max_value=50,
+                value=int(item["quantity"]),
+                key=f"cart-qty-{selected_id}-{item['key']}",
+            )
+            row[2].markdown(f"**{format_money(item['line_total'])}**")
+            if row[3].button("Remove", key=f"cart-remove-{selected_id}-{item['key']}"):
+                set_cart_quantity(cart, item["key"], 0)
+                st.rerun()
+            if int(new_quantity) != int(item["quantity"]):
+                set_cart_quantity(cart, item["key"], int(new_quantity))
+                st.rerun()
+
+        total = cart_total(cart)
+        st.markdown(f"### Total: {format_money(total)}")
+        st.caption(
+            "This is an order request. Taxes, delivery charge, and final "
+            "confirmation are as confirmed by the restaurant. No online payment is taken here."
+        )
+        if st.button("Clear cart", key=f"clear-cart-{selected_id}"):
+            cart.clear()
+            st.rerun()
+
+        st.subheader("Your details")
+        order_name = st.text_input("Your name", key=f"order-name-{selected_id}")
+        order_phone = st.text_input("Phone / WhatsApp", key=f"order-phone-{selected_id}")
+        order_type = st.selectbox(
+            "Order type",
+            ["Pickup", "Home delivery", "Dine-in"],
+            key=f"order-type-{selected_id}",
+        )
+        order_address = ""
+        if order_type == "Home delivery":
+            order_address = st.text_area("Delivery address", key=f"order-address-{selected_id}")
+            if not profile.get("home_delivery"):
+                st.warning("Home delivery is not marked available by this restaurant admin. The restaurant may still confirm or decline this request.")
+        order_note = st.text_area("Note for restaurant (optional)", key=f"order-note-{selected_id}")
+        if st.button("Place order request", type="primary", key=f"place-order-{selected_id}"):
+            if not order_name.strip() or not order_phone.strip():
+                st.error("Please add your name and phone/WhatsApp.")
+            elif order_type == "Home delivery" and not order_address.strip():
+                st.error("Please add the delivery address.")
+            else:
+                order = create_order(
+                    selected_id,
+                    profile.get("name", selected_id),
+                    {
+                        "name": order_name.strip(),
+                        "phone": order_phone.strip(),
+                        "order_type": order_type,
+                        "address": order_address.strip(),
+                        "note": order_note.strip(),
+                    },
+                    cart_items(cart),
+                    total,
+                )
+                cart.clear()
+                st.success(
+                    f"Order request placed. Your order ID is **{order['id']}**. "
+                    "Please keep it safe; the restaurant will confirm your order."
+                )
+                st.rerun()
+
+# ---------------------------------------------------------------------------
+# Table booking
+# ---------------------------------------------------------------------------
+with booking_tab:
+    st.subheader(f"Book a table — {profile.get('name', 'Restaurant')}")
+    st.caption(
+        f"Timings: {profile.get('opening_time', '-')} - {profile.get('closing_time', '-')}"
+        + (f" • Seating capacity: {profile.get('seating_capacity')}" if profile.get("seating_capacity") else "")
+    )
+    if not profile.get("table_booking"):
+        st.warning("Table booking is not marked available by this restaurant admin. You can still send a request, and the restaurant may confirm or decline it.")
+    booking_name = st.text_input("Your name", key=f"booking-name-{selected_id}")
+    booking_phone = st.text_input("Phone / WhatsApp", key=f"booking-phone-{selected_id}")
+    booking_columns = st.columns(3)
+    booking_date = booking_columns[0].date_input(
+        "Date",
+        value=date.today(),
+        min_value=date.today(),
+        max_value=date.today() + timedelta(days=90),
+        key=f"booking-date-{selected_id}",
+    )
+    booking_time = booking_columns[1].time_input(
+        "Time", value=time(19, 0), key=f"booking-time-{selected_id}"
+    )
+    booking_guests = booking_columns[2].number_input(
+        "Guests", min_value=1, max_value=100, value=2, key=f"booking-guests-{selected_id}"
+    )
+    booking_note = st.text_area(
+        "Note (optional) — e.g. window seat, birthday, wheelchair access",
+        key=f"booking-note-{selected_id}",
+    )
+    if st.button("Request table booking", type="primary", key=f"request-booking-{selected_id}"):
+        errors = validate_booking(profile, booking_date, booking_time, int(booking_guests))
+        if not booking_name.strip() or not booking_phone.strip():
+            errors.insert(0, "Please add your name and phone/WhatsApp.")
+        if errors:
+            for error in errors:
+                st.error(error)
+        else:
+            booking = create_booking(
+                selected_id,
+                profile.get("name", selected_id),
+                {"name": booking_name.strip(), "phone": booking_phone.strip()},
+                booking_date.isoformat(),
+                booking_time.strftime("%I:%M %p"),
+                int(booking_guests),
+                booking_note.strip(),
+            )
+            st.success(
+                f"Table booking request sent. Your booking ID is **{booking['id']}** "
+                f"for {booking_date.strftime('%d %b %Y')} at {booking_time.strftime('%I:%M %p')} "
+                f"for {int(booking_guests)} guest(s). The restaurant will confirm it."
+            )
 
 # ---------------------------------------------------------------------------
 # Admin panel
@@ -460,6 +728,75 @@ with admin_tab:
                         width="stretch",
                         hide_index=True,
                     )
+
+            st.subheader("Orders and table bookings")
+            st.caption(
+                "Only this restaurant's requests are shown here. Customer details "
+                "stay in private local files and are never pushed to GitHub."
+            )
+            orders = list_orders(admin_restaurant_id)
+            bookings = list_bookings(admin_restaurant_id)
+            order_column, booking_column = st.columns(2)
+            with order_column:
+                st.markdown(f"#### 🛒 Orders ({len(orders)})")
+                if not orders:
+                    st.info("No order requests yet.")
+                for order in orders[:20]:
+                    customer = order.get("customer", {})
+                    with st.expander(
+                        f"{order.get('id')} • {order.get('status')} • {format_money(float(order.get('total') or 0))}"
+                    ):
+                        st.write(
+                            f"**{customer.get('name', '')}** • {customer.get('phone', '')} • "
+                            f"{customer.get('order_type', '')}"
+                        )
+                        if customer.get("address"):
+                            st.write(f"Address: {customer['address']}")
+                        if customer.get("note"):
+                            st.write(f"Note: {customer['note']}")
+                        for item in order.get("items", []):
+                            st.write(
+                                f"- {item.get('name')} ({item.get('variant')}) × "
+                                f"{item.get('quantity')} — {format_money(float(item.get('line_total') or 0))}"
+                            )
+                        new_status = st.selectbox(
+                            "Order status",
+                            ORDER_STATUSES,
+                            index=ORDER_STATUSES.index(order.get("status", "New"))
+                            if order.get("status", "New") in ORDER_STATUSES else 0,
+                            key=f"order-status-{order.get('id')}",
+                        )
+                        if st.button("Update order status", key=f"update-order-{order.get('id')}"):
+                            update_status(order["id"], new_status, ORDERS_FILE)
+                            st.success("Order status updated.")
+                            st.rerun()
+            with booking_column:
+                st.markdown(f"#### 📅 Table bookings ({len(bookings)})")
+                if not bookings:
+                    st.info("No table booking requests yet.")
+                for booking in bookings[:20]:
+                    customer = booking.get("customer", {})
+                    with st.expander(
+                        f"{booking.get('id')} • {booking.get('status')} • "
+                        f"{booking.get('date')} {booking.get('time')}"
+                    ):
+                        st.write(
+                            f"**{customer.get('name', '')}** • {customer.get('phone', '')} • "
+                            f"{booking.get('guests')} guest(s)"
+                        )
+                        if booking.get("note"):
+                            st.write(f"Note: {booking['note']}")
+                        new_status = st.selectbox(
+                            "Booking status",
+                            BOOKING_STATUSES,
+                            index=BOOKING_STATUSES.index(booking.get("status", "New"))
+                            if booking.get("status", "New") in BOOKING_STATUSES else 0,
+                            key=f"booking-status-{booking.get('id')}",
+                        )
+                        if st.button("Update booking status", key=f"update-booking-{booking.get('id')}"):
+                            update_status(booking["id"], new_status, BOOKINGS_FILE)
+                            st.success("Booking status updated.")
+                            st.rerun()
 
             st.subheader(f"Edit {admin_profile.get('name', 'restaurant')}")
 

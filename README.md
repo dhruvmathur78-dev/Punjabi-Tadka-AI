@@ -49,6 +49,22 @@ GEMINI_MODEL = "gemini-2.5-flash"
 
 Without any key, local menu/FAQ/filter/recommendation answers still work.
 
+## Update 3 — Order cart and table booking
+
+- Menu dish cards with search/category, Half/Full size choice, quantity,
+  and **Add to cart** (image shown when admin adds an image URL)
+- Order cart per restaurant with quantity edit, remove, clear, and total
+- Chat can add dishes: `Add 2 Chur Chur Naan to cart`, `Show cart`
+- Order request form: name, phone/WhatsApp, pickup/home delivery/dine-in,
+  delivery address and note; customer receives an order ID
+- Table booking form: name, phone, date, time, guests and note, with
+  opening-time and seating-capacity checks; customer receives a booking ID
+- Admin Panel shows only that restaurant's orders/bookings and can update
+  their status
+- Customer order/booking records are private local JSON files
+  (`data/orders.json`, `data/bookings.json`), gitignored and never pushed
+- No online payment is taken; restaurant confirms taxes/delivery/final order
+
 ## Run locally
 
 ```bash
@@ -75,13 +91,15 @@ The first time the app runs, the Admin Panel asks you to create the **main
 
 ```text
 Restaurant-AI/
-├── main.py                        # Streamlit app: chat, menu, admin panel
+├── main.py                        # Streamlit app: chat, menu, order, booking, admin
 ├── .env.example                   # API key variable names (no real keys)
 ├── restaurant_ai/
 │   ├── auth.py                    # Separate admin logins + permissions
 │   ├── chat_engine.py             # Smart local chat brain
 │   ├── demo_menu.py               # Punjabi Tadka 141-item demo menu
 │   ├── llm.py                     # Groq primary / Gemini backup free API layer
+│   ├── orders.py                  # Cart + booking validation logic
+│   ├── records.py                 # Private order/booking records
 │   └── storage.py                 # JSON load/save + demo restaurant
 ├── data/
 │   ├── restaurants.json           # Restaurant profiles, menus, FAQs
@@ -89,7 +107,8 @@ Restaurant-AI/
 ├── tests/
 │   ├── test_restaurant_ai.py
 │   ├── test_auth.py
-│   └── test_update2.py
+│   ├── test_update2.py
+│   └── test_update3.py
 └── requirements.txt
 ```
 

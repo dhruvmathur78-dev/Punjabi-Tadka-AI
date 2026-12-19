@@ -4,3 +4,5 @@ data/admin_users.json
 __pycache__/
 *.pyc
 .venv/
+data/orders.json
+data/bookings.json
