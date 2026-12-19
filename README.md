@@ -65,6 +65,53 @@ Without any key, local menu/FAQ/filter/recommendation answers still work.
   (`data/orders.json`, `data/bookings.json`), gitignored and never pushed
 - No online payment is taken; restaurant confirms taxes/delivery/final order
 
+## Update 4 — Backend API and website embed widget
+
+Restaurant AI can now work in two ways:
+
+1. **Standalone** — Streamlit app link/QR code, no restaurant website needed.
+2. **Embedded in any website** — one script tag with the restaurant ID.
+
+### Run the API locally
+
+```bash
+pip install -r requirements-api.txt
+uvicorn api:app --reload --port 8000
+```
+
+- API docs: http://localhost:8000/docs
+- Widget demo website: http://localhost:8000/demo
+- Widget JavaScript: http://localhost:8000/widget.js
+
+### Embed code for a restaurant website
+
+Paste before `</body>` and change only `data-restaurant-id`:
+
+```html
+<script
+  src="https://YOUR-API-DOMAIN/widget.js"
+  data-restaurant-id="punjabi-tadka"
+  data-api-url="https://YOUR-API-DOMAIN"
+  data-color="#1B5E20">
+</script>
+```
+
+The widget has Chat, Menu search, Cart/order request, and Book Table.
+Admin Panel also generates this code for the logged-in restaurant.
+
+### Public API endpoints
+
+- `GET /api/restaurants/{restaurant_id}` — public profile/menu/FAQs
+- `POST /api/restaurants/{restaurant_id}/chat` — smart chat answer
+- `POST /api/restaurants/{restaurant_id}/orders` — order request;
+  prices are recalculated on the server from the menu
+- `POST /api/restaurants/{restaurant_id}/bookings` — table booking request
+- `GET /widget.js` — embeddable widget
+- `GET /demo` — demo restaurant website with widget
+
+No Groq/Gemini key is sent to the browser. Keys stay in backend environment
+variables. Set `ALLOWED_ORIGINS` to restaurant website domains in production.
+
 ## Run locally
 
 ```bash
@@ -93,6 +140,10 @@ The first time the app runs, the Admin Panel asks you to create the **main
 Restaurant-AI/
 ├── main.py                        # Streamlit app: chat, menu, order, booking, admin
 ├── .env.example                   # API key variable names (no real keys)
+├── api.py                         # FastAPI backend for website widget
+├── requirements-api.txt           # FastAPI/Uvicorn dependencies
+├── widget/restaurant-ai-widget.js # Embeddable website widget
+├── examples/embed-demo.html       # Demo website with widget
 ├── restaurant_ai/
 │   ├── auth.py                    # Separate admin logins + permissions
 │   ├── chat_engine.py             # Smart local chat brain
@@ -100,6 +151,7 @@ Restaurant-AI/
 │   ├── llm.py                     # Groq primary / Gemini backup free API layer
 │   ├── orders.py                  # Cart + booking validation logic
 │   ├── records.py                 # Private order/booking records
+│   ├── api_service.py             # Public API logic + server price checks
 │   └── storage.py                 # JSON load/save + demo restaurant
 ├── data/
 │   ├── restaurants.json           # Restaurant profiles, menus, FAQs
@@ -108,7 +160,8 @@ Restaurant-AI/
 │   ├── test_restaurant_ai.py
 │   ├── test_auth.py
 │   ├── test_update2.py
-│   └── test_update3.py
+│   ├── test_update3.py
+│   └── test_update4.py
 └── requirements.txt
 ```
 

@@ -248,8 +248,8 @@ with st.sidebar:
     )
     st.caption(f"Restaurant ID: `{selected_id}`")
     st.info(
-        "This ID will be used in Update 4, when the chatbot is embedded "
-        "inside a restaurant website."
+        "Use this Restaurant ID in the website widget embed code. "
+        "Admin Panel has a ready-to-copy code generator."
     )
     st.caption(f"Smart AI: {llm_config().provider_label}")
     st.caption("Local menu/FAQ answers work even without an API key.")
@@ -728,6 +728,34 @@ with admin_tab:
                         width="stretch",
                         hide_index=True,
                     )
+
+            with st.expander("🌐 Website widget embed code"):
+                st.write(
+                    "Paste this code before `</body>` on the restaurant website. "
+                    "Only the Restaurant ID changes for each restaurant/cafe."
+                )
+                embed_api_url = st.text_input(
+                    "Restaurant AI API URL",
+                    value="http://localhost:8000",
+                    key=f"embed-api-url-{admin_restaurant_id}",
+                    help="After deployment, replace localhost with your live API domain.",
+                ).strip().rstrip("/")
+                embed_color = st.color_picker(
+                    "Widget colour",
+                    value="#1B5E20",
+                    key=f"embed-color-{admin_restaurant_id}",
+                )
+                embed_code = f"""<script
+  src="{embed_api_url}/widget.js"
+  data-restaurant-id="{admin_restaurant_id}"
+  data-api-url="{embed_api_url}"
+  data-color="{embed_color}">
+</script>"""
+                st.code(embed_code, language="html")
+                st.caption(
+                    "No API key goes in this code. Groq/Gemini keys stay only "
+                    "in backend environment variables / deployment secrets."
+                )
 
             st.subheader("Orders and table bookings")
             st.caption(

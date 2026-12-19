@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Restaurant AI Widget Demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f4f8f4; color: #17211a; }
+    main { max-width: 820px; margin: 0 auto; padding: 56px 22px; }
+    .card { background: white; border-radius: 22px; padding: 30px; box-shadow: 0 12px 40px rgba(0,0,0,.08); }
+    h1 { color: #1B5E20; }
+    code { background: #eef5ef; padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>Punjabi Tadka — demo restaurant website</h1>
+      <p>
+        This is a simple example website. The green <strong>Chat / Order</strong>
+        button at the bottom-right is the Restaurant AI widget.
+      </p>
+      <p>
+        Any restaurant or cafe can add the same widget to its own website by
+        changing only <code>data-restaurant-id</code>.
+      </p>
+      <p>Try chat, menu search, cart, order request, and table booking.</p>
+    </section>
+  </main>
+
+  <!-- Restaurant AI embed code -->
+  <script
+    src="/widget.js"
+    data-restaurant-id="punjabi-tadka"
+    data-api-url=""
+    data-color="#1B5E20">
+  </script>
+</body>
+</html>
