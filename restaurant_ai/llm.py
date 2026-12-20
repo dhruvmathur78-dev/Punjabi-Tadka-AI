@@ -256,14 +256,19 @@ def call_groq(
             messages.append({"role": role, "content": message["content"]})
     messages.append({"role": "user", "content": question})
 
+    payload: dict[str, Any] = {
+        "model": config.groq_model,
+        "messages": messages,
+        "temperature": 0.3,
+        # gpt-oss models spend completion tokens on reasoning before the
+        # visible answer; 400 could be exhausted and return empty content.
+        "max_completion_tokens": 1200,
+    }
+    if "gpt-oss" in config.groq_model:
+        payload["reasoning_effort"] = "low"
     result = _post_json(
         GROQ_URL,
-        {
-            "model": config.groq_model,
-            "messages": messages,
-            "temperature": 0.3,
-            "max_completion_tokens": 400,
-        },
+        payload,
         {"Authorization": f"Bearer {config.groq_api_key}"},
         config.timeout_seconds,
         opener=opener,

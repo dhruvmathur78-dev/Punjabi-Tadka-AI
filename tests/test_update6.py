@@ -72,6 +72,8 @@ class Update6PromptTests(unittest.TestCase):
         self.assertLessEqual(len(system_prompt), MAX_PROMPT_CHARS)
         self.assertTrue(captured["headers"]["User-agent"].startswith("RestaurantAI/"))
         self.assertEqual(captured["headers"]["Accept"], "application/json")
+        self.assertEqual(captured["payload"]["max_completion_tokens"], 1200)
+        self.assertEqual(captured["payload"]["reasoning_effort"], "low")
 
     def test_http_error_logs_status_without_key(self):
         def opener(request, timeout):

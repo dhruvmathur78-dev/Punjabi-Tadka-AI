@@ -96,3 +96,7 @@ This is a provider/Cloudflare-style request block, not an invalid-key 401 respon
 ## Video white-text follow-up
 
 Dhruv sent a video showing chat messages and suggestion chips appearing white on the light widget background until selected. The widget CSS now uses stronger scoped `!important` dark-text/light-background rules for messages, suggestion chips, inputs, selects, textareas, and placeholders, plus `color-scheme: light`. The API also serves `/widget.js` with `Cache-Control: no-store, max-age=0` so browsers should not keep an old widget file. Tests still pass: **42 tests passed**. Dhruv approved pushing/deploying this follow-up on 20 December 2026; after deployment, a hard refresh may still be needed once on a browser that cached the old widget.
+
+## Groq empty-answer follow-up
+
+After the header fix, Railway logs no longer showed HTTP 403/1010. Instead they showed `Groq returned an empty answer`. The default Groq model is a gpt-oss reasoning model, so the previous 400 completion-token cap could be spent on reasoning before visible content. A small local fix raises Groq `max_completion_tokens` to 1200 and sends `reasoning_effort: low` for gpt-oss models. Tests still pass: **42 tests passed**. Dhruv approved pushing/deploying this follow-up on 20 December 2026 and retesting the open-ended question live.
