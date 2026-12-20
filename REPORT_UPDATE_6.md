@@ -92,3 +92,7 @@ Groq request failed: HTTP 403 error code: 1010
 ```
 
 This is a provider/Cloudflare-style request block, not an invalid-key 401 response. A small local fix now sends explicit `Accept: application/json` and `User-Agent: RestaurantAI/1.0 ...` headers instead of Python urllib's default user agent. Tests still pass: **42 tests passed**. Dhruv approved pushing/deploying this header fix on 20 December 2026; open-ended live retest follows deployment.
+
+## Video white-text follow-up
+
+Dhruv sent a video showing chat messages and suggestion chips appearing white on the light widget background until selected. The widget CSS now uses stronger scoped `!important` dark-text/light-background rules for messages, suggestion chips, inputs, selects, textareas, and placeholders, plus `color-scheme: light`. The API also serves `/widget.js` with `Cache-Control: no-store, max-age=0` so browsers should not keep an old widget file. Tests still pass: **42 tests passed**. Dhruv approved pushing/deploying this follow-up on 20 December 2026; after deployment, a hard refresh may still be needed once on a browser that cached the old widget.

@@ -165,7 +165,11 @@ def post_booking(restaurant_id: str, payload: BookingRequest, request: Request) 
 
 @app.get("/widget.js")
 def widget_js() -> FileResponse:
-    return FileResponse(WIDGET_FILE, media_type="application/javascript")
+    return FileResponse(
+        WIDGET_FILE,
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-store, max-age=0"},
+    )
 
 
 @app.get("/demo", response_class=HTMLResponse)

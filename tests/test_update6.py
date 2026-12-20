@@ -129,6 +129,11 @@ class Update6PromptTests(unittest.TestCase):
         self.assertIn(".rai-card{border:1px solid #e0e9e1", widget)
         self.assertIn("background:#fff;color:#17211a}", widget)
         self.assertIn(".rai-card strong{color:", widget)
+        self.assertIn("#rai-panel .rai-chip{background:#fff!important;color:#17211a!important}", widget)
+        self.assertIn("#rai-panel input::placeholder", widget)
+        self.assertIn("color-scheme:light", widget)
+        api = Path("api.py").read_text()
+        self.assertIn('"Cache-Control": "no-store, max-age=0"', api)
 
 
 if __name__ == "__main__":
