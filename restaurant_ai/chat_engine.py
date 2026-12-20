@@ -47,7 +47,8 @@ def _language(question: str) -> str:
     hinglish_words = [
         "kya", "hai", "hain", "dikhao", "batao", "kitna", "kitne", "kahan",
         "kab", "khulta", "band", "sasta", "teekha", "sabse", "accha",
-        "chahiye", "mujhe", "hum", "ke liye", "wala", "wali",
+        "chahiye", "mujhe", "hum", "ke liye", "wala", "wali", "kar",
+        "sakte", "sakta", "sakti", "mirch", "mirchi", "pyaaz", "lahsun", "bina", "kam", "jyada", "zyada",
     ]
     return "hinglish" if _contains(question, hinglish_words) else "english"
 
@@ -299,6 +300,104 @@ def _recommend(
     return sorted(items, key=score, reverse=True)[:5]
 
 
+def _greeting_answer(name: str, question: str, language: str) -> str | None:
+    """Answer pure greetings, including repeated-letter forms like 'hii'."""
+
+    cleaned = re.sub(r"[^a-z\u0900-\u097f ]+", " ", question).strip()
+    cleaned = " ".join(cleaned.split())
+    greeting = re.fullmatch(
+        r"(hi+|hello+|hey+|namaste|namaskar|ram ram|sat sri akal|"
+        r"good morning|good afternoon|good evening|नमस्ते|नमस्कार)"
+        r"( ji| sir| madam| bhaiya| didi)?",
+        cleaned,
+    )
+    if not greeting:
+        return None
+    if language == "hindi" or cleaned in {"नमस्ते", "नमस्कार"}:
+        return (
+            f"नमस्ते! **{name}** में आपका स्वागत है। "
+            "मेनू, लोकप्रिय डिश, समय, लोकेशन, पार्किंग, ऑर्डर या बुकिंग के बारे में पूछिए।"
+        )
+    if cleaned.startswith(("namaste", "namaskar", "ram ram", "sat sri")):
+        return (
+            f"Namaste! Welcome to **{name}**. "
+            "Menu, popular dishes, timings, location, parking, order ya booking ke baare mein poochiye."
+        )
+    return (
+        f"Hello! Welcome to **{name}**. "
+        "Ask me about our menu, popular dishes, timings, location, parking, order, or booking."
+    )
+
+
+def _customization_answer(question: str, language: str) -> str | None:
+    """Handle order-customisation conversation before generic menu/FAQ rules."""
+
+    custom_words = [
+        "customize", "customise", "customization", "customisation",
+        "modify", "modification", "less spicy", "more spicy", "extra spicy",
+        "kam mirch", "mirch kam", "kam mirchi", "mirchi kam", "jyada mirch", "mirch jyada", "jyada mirchi", "mirchi jyada", "zyada mirch", "mirch zyada", "zyada mirchi", "mirchi zyada", "kam teekha", "teekha kam", "zyada teekha", "jyada teekha",
+        "no onion", "without onion", "bina pyaaz", "no garlic",
+        "without garlic", "bina lahsun", "no onion garlic", "jain",
+        "extra cheese", "extra butter", "less oil", "kam tel", "less salt",
+        "kam namak", "without coriander", "bina dhaniya", "कस्टमाइज",
+        "कम मिर्च", "बिना प्याज", "बिना लहसुन",
+    ]
+    if not _contains(question, custom_words):
+        return None
+
+    specific = _contains(
+        question,
+        [
+            "less spicy", "more spicy", "extra spicy", "kam mirch",
+            "mirch kam", "kam mirchi", "mirchi kam", "jyada mirch",
+            "mirch jyada", "jyada mirchi", "mirchi jyada", "zyada mirch",
+            "mirch zyada", "zyada mirchi", "mirchi zyada", "kam teekha",
+            "teekha kam", "zyada teekha", "jyada teekha",
+            "no onion", "without onion", "bina pyaaz", "no garlic",
+            "without garlic", "bina lahsun", "no onion garlic", "jain",
+            "extra cheese", "extra butter", "less oil", "kam tel",
+            "less salt", "kam namak", "without coriander", "bina dhaniya",
+            "कम मिर्च", "बिना प्याज", "बिना लहसुन",
+        ],
+    )
+
+    if language == "hindi":
+        if specific:
+            return (
+                "ज़रूर, आपकी यह customization नोट कर ली है। कृपया ऑर्डर करते समय "
+                "इसे order note में भी लिख दें, ताकि restaurant confirm कर सके। "
+                "क्या आप किसी खास dish के लिए यह बदलाव चाहते हैं?"
+            )
+        return (
+            "ज़रूर, हम आपकी पसंद नोट कर सकते हैं। आप किस तरह की customization चाहते हैं — "
+            "कम/ज़्यादा तीखा, बिना प्याज़, बिना लहसुन, Jain, extra cheese/butter, या कुछ और? "
+            "कृपया dish का नाम भी बता दीजिए। Final confirmation restaurant करेगा।"
+        )
+    if language == "hinglish":
+        if specific:
+            return (
+                "Sure, aapki yeh customization note kar li hai. Order karte time "
+                "ise order note mein bhi likh dijiye, taaki restaurant confirm kar sake. "
+                "Kya aap kisi khaas dish ke liye yeh change chahte hain?"
+            )
+        return (
+            "Sure, hum aapki preference note kar sakte hain. Aap kis type ki customization chahte hain — "
+            "kam/zyada teekha, bina pyaaz, bina lahsun, Jain, extra cheese/butter, ya kuch aur? "
+            "Dish ka naam bhi bata dijiye. Final confirmation restaurant karega."
+        )
+    if specific:
+        return (
+            "Sure, I have noted that customization. Please also write it in the "
+            "order note when you place your order so the restaurant can confirm it. "
+            "Which dish would you like this change for?"
+        )
+    return (
+        "Sure, we can note your preference. What would you like to customize — "
+        "less/more spicy, no onion, no garlic, Jain, extra cheese/butter, or something else? "
+        "Please also tell me the dish name. The restaurant will give the final confirmation."
+    )
+
+
 def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
     profile = _profile(restaurant)
     menu = _menu(restaurant)
@@ -309,15 +408,13 @@ def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
     if not q:
         return "Please ask me something about the menu, timings, location, or FAQs."
 
-    if _contains(q, ["hello", "hi", "hey", "namaste", "नमस्ते"]):
-        if language == "hindi":
-            return f"नमस्ते! **{name}** में आपका स्वागत है। मेनू, लोकप्रिय डिश, समय, लोकेशन, पार्किंग या बुकिंग के बारे में पूछिए।"
-        if language == "hinglish":
-            return f"Namaste! **{name}** mein welcome hai. Menu, popular dish, timing, location, parking ya booking ke baare mein poochiye."
-        return (
-            f"Hello! Welcome to **{name}**. Ask me about our menu, popular dishes, "
-            "timings, location, parking, or booking."
-        )
+    greeting = _greeting_answer(name, q, language)
+    if greeting:
+        return greeting
+
+    customization = _customization_answer(q, language)
+    if customization:
+        return customization
 
     dish = _find_dish(menu, q)
     if dish:
