@@ -100,3 +100,7 @@ Dhruv sent a video showing chat messages and suggestion chips appearing white on
 ## Groq empty-answer follow-up
 
 After the header fix, Railway logs no longer showed HTTP 403/1010. Instead they showed `Groq returned an empty answer`. The default Groq model is a gpt-oss reasoning model, so the previous 400 completion-token cap could be spent on reasoning before visible content. A small local fix raises Groq `max_completion_tokens` to 1200 and sends `reasoning_effort: low` for gpt-oss models. Tests still pass: **42 tests passed**. Dhruv approved pushing/deploying this follow-up on 20 December 2026 and retesting the open-ended question live.
+
+## Groq live success and grounding follow-up
+
+The empty-answer fix was pushed as commit `0f933d7b9d578f6b36fb15548c77431a52bf2dad`. Live open-ended Groq chat then worked and recommended Special Thali for the grandfather/comforting question; health remained ok. The answer also guessed thali contents that are not in the supplied menu description, so a small local prompt follow-up now explicitly forbids inventing ingredients, thali/combo contents, cooking method, nutrition, or health effects unless the supplied description lists them. Tests still pass: **42 tests passed**. Dhruv approved pushing/deploying this grounding follow-up on 20 December 2026.

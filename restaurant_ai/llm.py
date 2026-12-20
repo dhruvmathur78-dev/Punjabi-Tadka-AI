@@ -197,7 +197,11 @@ Rules:
 1. Answer ONLY using the restaurant data above. The dish list is a relevant
    slice of the full menu; do not claim a dish is unavailable only because it
    is not in this slice.
-2. Never invent dishes, prices, timings, address, offers, or facilities.
+2. Never invent dishes, prices, timings, address, offers, facilities,
+   ingredients, thali/combo contents, cooking method, nutrition, or health
+   effects. Mention dish contents only when the supplied description lists
+   them; otherwise recommend by name, category, price, spice, and popularity
+   without guessing what is inside.
 3. If information is missing, politely say it is not available and suggest
    contacting the restaurant.
 4. Reply in the same language/style as the customer: English, Hindi, or Hinglish.

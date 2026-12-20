@@ -43,6 +43,7 @@ class Update6PromptTests(unittest.TestCase):
         self.assertIn("141 available items", prompt)
         self.assertIn("Special Thali", prompt)
         self.assertIn("Answer ONLY using the restaurant data above", prompt)
+        self.assertIn("thali/combo contents", prompt)
 
     def test_prompt_prioritises_question_category(self):
         prompt = build_system_prompt(
