@@ -80,3 +80,15 @@ The likely cause found in code: the Groq system prompt sent the full restaurant 
 2. Railway redeploys from GitHub.
 3. Verify health, popular-dish local answer, and true open-ended Groq answer on the live widget/API.
 4. Report live result to Dhruv.
+
+## Live deployment check and small header fix
+
+Update 6 was pushed to GitHub as commit `f6022766fd47db7052d79f76b10df0366c10a5f6` and Railway deployment was Online/successful. Live tests passed for `hii`, `hello`, `namaste`, general customization, and `chur chur nan me jyada mirchi ho sakti h kya`; health was ok and the live widget contained the dark-text fix.
+
+A true open-ended question still returned fallback. Railway logs showed:
+
+```text
+Groq request failed: HTTP 403 error code: 1010
+```
+
+This is a provider/Cloudflare-style request block, not an invalid-key 401 response. A small local fix now sends explicit `Accept: application/json` and `User-Agent: RestaurantAI/1.0 ...` headers instead of Python urllib's default user agent. Tests still pass: **42 tests passed**. Dhruv approved pushing/deploying this header fix on 20 December 2026; open-ended live retest follows deployment.

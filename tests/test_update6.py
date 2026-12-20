@@ -56,6 +56,7 @@ class Update6PromptTests(unittest.TestCase):
 
         def opener(request, timeout):
             captured["payload"] = json.loads(request.data.decode("utf-8"))
+            captured["headers"] = dict(request.header_items())
             return FakeResponse(
                 {"choices": [{"message": {"content": "Try the Special Thali."}}]}
             )
@@ -69,6 +70,8 @@ class Update6PromptTests(unittest.TestCase):
         self.assertEqual(answer, "Try the Special Thali.")
         system_prompt = captured["payload"]["messages"][0]["content"]
         self.assertLessEqual(len(system_prompt), MAX_PROMPT_CHARS)
+        self.assertTrue(captured["headers"]["User-agent"].startswith("RestaurantAI/"))
+        self.assertEqual(captured["headers"]["Accept"], "application/json")
 
     def test_http_error_logs_status_without_key(self):
         def opener(request, timeout):

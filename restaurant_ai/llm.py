@@ -227,7 +227,14 @@ def _post_json(
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", **headers},
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            # Groq/Cloudflare can reject Python urllib's default user agent
+            # with HTTP 403 error code 1010; identify the app explicitly.
+            "User-Agent": "RestaurantAI/1.0 (+https://github.com/dhruvmathur78-dev/Punjabi-Tadka-AI)",
+            **headers,
+        },
         method="POST",
     )
     open_url = opener or urllib.request.urlopen
