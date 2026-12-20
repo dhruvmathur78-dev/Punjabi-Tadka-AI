@@ -104,3 +104,7 @@ After the header fix, Railway logs no longer showed HTTP 403/1010. Instead they 
 ## Groq live success and grounding follow-up
 
 The empty-answer fix was pushed as commit `0f933d7b9d578f6b36fb15548c77431a52bf2dad`. Live open-ended Groq chat then worked and recommended Special Thali for the grandfather/comforting question; health remained ok. The answer also guessed thali contents that are not in the supplied menu description, so a small local prompt follow-up now explicitly forbids inventing ingredients, thali/combo contents, cooking method, nutrition, or health effects unless the supplied description lists them. Tests still pass: **42 tests passed**. Dhruv approved pushing/deploying this grounding follow-up on 20 December 2026.
+
+## Suggestion white-text inline-style follow-up
+
+Dhruv reported suggestion text still appeared white and answers were not correct for him. The widget now also sets inline `!important` background/text styles directly on bot messages and suggestion chips, plus inline light styling on the chat input, so host-page CSS cannot override them through normal cascade. Tests still pass: **42 tests passed**. If his browser still shows the old widget after deployment, the website script URL may also need a cache-busting version query because an already-cached old `widget.js` cannot update itself. Dhruv approved pushing/deploying this follow-up on 20 December 2026; exact wrong question/answer is still needed to fix answer quality.

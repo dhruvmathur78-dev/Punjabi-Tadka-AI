@@ -164,7 +164,7 @@
     '<div id="rai-booking-status"></div></form></div>' +
     '</div>' +
     '<form class="rai-inputrow" id="rai-chat-form">' +
-    '<input id="rai-question" placeholder="Ask about menu, timing, parking..." autocomplete="off">' +
+    '<input id="rai-question" placeholder="Ask about menu, timing, parking..." autocomplete="off" style="background:#fff!important;color:#17211a!important">' +
     '<button class="rai-send" type="submit">Send</button></form>';
   document.body.appendChild(panel);
 
@@ -186,6 +186,10 @@
   function addMessage(role, text) {
     var div = document.createElement("div");
     div.className = "rai-msg " + (role === "user" ? "rai-user" : "rai-bot");
+    if (role !== "user") {
+      div.style.setProperty("background", "#eef5ef", "important");
+      div.style.setProperty("color", "#17211a", "important");
+    }
     div.innerHTML = formatAnswer(text);
     el("rai-messages").appendChild(div);
     div.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -307,6 +311,8 @@
          "Veg dishes under ₹200", "Restaurant kab band hota hai?"].forEach(function (text) {
           var chip = document.createElement("button");
           chip.type = "button"; chip.className = "rai-chip"; chip.textContent = text;
+          chip.style.setProperty("background", "#ffffff", "important");
+          chip.style.setProperty("color", "#17211a", "important");
           chip.addEventListener("click", function () { ask(text); });
           el("rai-suggestions").appendChild(chip);
         });

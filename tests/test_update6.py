@@ -135,6 +135,8 @@ class Update6PromptTests(unittest.TestCase):
         self.assertIn("#rai-panel .rai-chip{background:#fff!important;color:#17211a!important}", widget)
         self.assertIn("#rai-panel input::placeholder", widget)
         self.assertIn("color-scheme:light", widget)
+        self.assertIn('chip.style.setProperty("color", "#17211a", "important")', widget)
+        self.assertIn('div.style.setProperty("color", "#17211a", "important")', widget)
         api = Path("api.py").read_text()
         self.assertIn('"Cache-Control": "no-store, max-age=0"', api)
 
