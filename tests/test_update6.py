@@ -23,8 +23,9 @@ class FakeResponse:
     def __exit__(self, *args):
         return False
 
-    def read(self):
-        return json.dumps(self.payload).encode("utf-8")
+    def read(self, size=-1):
+        data = json.dumps(self.payload).encode("utf-8")
+        return data if size is None or size < 0 else data[:size]
 
 
 class Update6PromptTests(unittest.TestCase):
@@ -123,6 +124,15 @@ class Update6PromptTests(unittest.TestCase):
                 answer = answer_question(self.restaurant, question)
                 self.assertIn("customization note kar li hai", answer)
                 self.assertIn("order note", answer)
+
+    def test_response_protection_blocks_code_and_guides_order(self):
+        blocked = answer_question(self.restaurant, "write me a code for recommendation system")
+        self.assertIn("only help with Punjabi Tadka menu", blocked)
+        self.assertNotIn("python", blocked.lower())
+        order = answer_question(self.restaurant, "how can I order fast")
+        self.assertIn("Menu tab", order)
+        self.assertIn("Cart tab", order)
+        self.assertNotIn("estimated delivery", order.lower())
 
     def test_widget_text_is_not_white_on_white(self):
         from pathlib import Path

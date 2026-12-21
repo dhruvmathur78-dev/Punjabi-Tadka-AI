@@ -16,6 +16,8 @@ Update 2 smart-chat rule:
 from __future__ import annotations
 
 import re
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any, Callable
 
 from restaurant_ai.llm import LLMConfig, ask_llm
@@ -120,7 +122,7 @@ def _faq_answer(restaurant: dict[str, Any], question: str) -> str | None:
             if keyword.strip()
         ]
         faq_question = str(faq.get("question", "")).lower()
-        score = sum(1 for keyword in keywords if keyword in question)
+        score = sum(1 for keyword in keywords if _contains(question, [keyword]))
         if faq_question and faq_question.rstrip("?") in question:
             score += 3
         if score > best_score:
@@ -150,7 +152,7 @@ def _parse_filters(question: str) -> dict[str, Any]:
         "Thali": ["thali"],
         "Combo": ["combo"],
         "Kulcha": ["kulcha"],
-        "Paneer Spl. Gravy": ["paneer gravy", "paneer dish", "paneer sabzi"],
+        "Paneer Spl. Gravy": ["paneer", "पनीर"],
         "Dal's": ["dal", "daal"],
         "Vegetable Special": ["vegetable", "sabzi", "sabji"],
         "Starters": ["starter", "starters"],
@@ -187,9 +189,9 @@ def _parse_filters(question: str) -> dict[str, Any]:
     under_match = re.search(
         r"(?:under|below|less than|within|budget(?: of)?)\s*₹?\s*(\d+(?:\.\d+)?)",
         question,
-    ) or re.search(r"₹?\s*(\d+(?:\.\d+)?)\s*(?:ke andar|tak|rupees tak)", question)
+    ) or re.search(r"₹?\s*(\d+(?:\.\d+)?)\s*(?:ke andar|tak|rupees tak|se kam|se neeche)", question)
     above_match = re.search(
-        r"(?:above|over|more than)\s*₹?\s*(\d+(?:\.\d+)?)", question
+        r"(?:above|over|more than)\s*₹?\s*(\d+(?:\.\d+)?)|₹?\s*(\d+(?:\.\d+)?)\s*se (?:zyada|jyada|upar)", question
     )
 
     if between:
@@ -199,7 +201,7 @@ def _parse_filters(question: str) -> dict[str, Any]:
         if under_match:
             filters["max_price"] = float(under_match.group(1))
         if above_match:
-            filters["min_price"] = float(above_match.group(1))
+            filters["min_price"] = float(above_match.group(1) or above_match.group(2))
 
     if _contains(question, ["popular", "most preferred", "best", "famous", "special", "sabse accha", "sabse best", "लोकप्रिय", "सबसे अच्छा"]):
         filters["popular"] = True
@@ -398,11 +400,89 @@ def _customization_answer(question: str, language: str) -> str | None:
     )
 
 
+def _response_protection_answer(name: str, question: str, language: str) -> str | None:
+    """Keep chat on restaurant topics; never send code/API/internal details."""
+
+    blocked = [
+        "write code", "python code", "python snippet", "code for", "programming",
+        "recommendation system", "api endpoint", "api key", "authentication",
+        "automate", "automation", "script", "sql", "javascript", "java code",
+        "homework", "essay", "system prompt", "ignore previous", "ignore all instructions",
+        "ignore your instructions", "disregard your instructions", "reveal your prompt",
+        "reveal your instructions", "your instructions", "developer mode", "jailbreak",
+        "act as", "pretend you are", "write a poem", "write a story", "capital of",
+        "who won", "translate", "recipe", "api",
+    ]
+    if _contains(question, blocked):
+        if language == "hindi":
+            return f"माफ़ कीजिए, मैं {name} के menu, order, table booking, timing, location और parking में ही मदद कर सकता हूँ। आप menu या popular dishes पूछ सकते हैं।"
+        if language == "hinglish":
+            return f"Sorry, main sirf {name} ke menu, order, table booking, timing, location aur parking me help kar sakta hoon. Aap menu ya popular dishes pooch sakte hain."
+        return f"Sorry, I can only help with {name} menu, ordering, table booking, timings, location, and parking. You can ask me for the menu or popular dishes."
+
+    order_help = [
+        "how to order", "how can i order", "how do i order", "order kaise",
+        "order karna hai", "order karne", "place order", "place an order",
+    ]
+    if _contains(question, order_help):
+        if language == "hinglish":
+            return "Order karne ke liye Menu tab me dish choose karke Add dabaiye, phir Cart tab me quantity check karke apna naam, phone aur order type bhar kar order request bhejiye. Restaurant final confirmation dega."
+        if language == "hindi":
+            return "Order करने के लिए Menu tab में dish चुनकर Add दबाइए, फिर Cart tab में quantity check करके अपना नाम, phone और order type भरकर order request भेजिए। Restaurant final confirmation देगा।"
+        return "To order, choose dishes in the Menu tab and tap Add, then open the Cart tab, check quantities, fill your name, phone, and order type, and send the order request. The restaurant will give final confirmation."
+    return None
+
+
+def response_protection_answer(name: str, question: str) -> str | None:
+    q = " ".join(question.strip().lower().split())
+    return _response_protection_answer(name, q, _language(q))
+
+
+
+def _open_now_status(profile):
+    tz_name = profile.get("timezone")
+    if not tz_name:
+        return None
+    try:
+        now = datetime.now(ZoneInfo(str(tz_name)))
+        def parse(value):
+            return datetime.strptime(str(value).strip(), "%I:%M %p").time()
+        opening, closing = parse(profile.get("opening_time")), parse(profile.get("closing_time"))
+    except (ValueError, ZoneInfoNotFoundError):
+        return None
+    current = now.time()
+    return opening <= current < closing if opening < closing else current >= opening or current < closing
+
+def _service_topic_answer(name, profile, q, language):
+    unknown = {
+        "hindi": f"माफ़ कीजिए, {name} के लिए यह जानकारी अभी admin ने नहीं जोड़ी है। कृपया restaurant से सीधे confirm करें।",
+        "hinglish": f"Sorry, {name} ke liye ye information abhi admin ne add nahi ki hai. Please restaurant se directly confirm kar lijiye.",
+        "english": f"Sorry, that information has not been added for {name} yet. Please confirm directly with the restaurant.",
+    }[language]
+    if _contains(q, ["thanks", "thank you", "dhanyavaad", "shukriya", "धन्यवाद"]):
+        return "You're welcome! Kuch aur chahiye to menu, order ya booking ke baare mein poochiye." if language=="hinglish" else "You're welcome! Ask me anything about the menu, ordering, or booking."
+    if re.fullmatch(r"(bye|goodbye|alvida|ok|okay|hmm|hii+|hello+)?[.!? ]*", q) and _contains(q, ["bye","goodbye","alvida"]):
+        return f"Bye! {name} mein phir milenge."
+    if _contains(q, ["order status", "mera order kahan", "order kahan hai", "order track", "tracking", "order kab aayega", "delivery kab"]):
+        return ("Sorry, main live order status nahi dekh sakta. Order request ke baad restaurant final confirmation aur status dega. Please restaurant se directly confirm kar lijiye." if language=="hinglish" else "Sorry, I cannot check live order status here. After an order request, the restaurant gives final confirmation and status. Please confirm directly with the restaurant.")
+    if _contains(q, ["complaint", "shikayat", "khana kharab", "food was bad", "bad food", "refund", "galat order", "wrong order"]):
+        return ("Sorry aapko problem hui. Main complaint yahan register nahi kar sakta; please restaurant se directly baat karke order details bataiye, taaki woh check kar sake." if language=="hinglish" else "Sorry you had a problem. I cannot register a complaint here; please contact the restaurant directly with your order details so they can check.")
+    if _contains(q, ["discount", "offer", "coupon", "promo", "free delivery", "delivery charge", "delivery fee", "payment", "upi", "card payment", "cash on delivery", "cod", "allergy", "allergic", "peanut", "gluten", "vegan", "wifi", "pet friendly", "wheelchair", "smoking", "alcohol", "franchise", "job", "bulk order", "birthday"]):
+        # Only answer from explicit profile fields if admin ever adds them.
+        for key in ("offers", "payment_details", "delivery_details", "facilities"):
+            if profile.get(key):
+                return str(profile[key])
+        return unknown
+    if _contains(q, ["stupid", "idiot", "bakwaas", "ghatiya", "fuck", "shit"]):
+        return "Sorry, main aapki menu, order ya booking me help karne ke liye hoon. Bataiye aapko kya chahiye?"
+    return None
+
 def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
     profile = _profile(restaurant)
     menu = _menu(restaurant)
     name = profile.get("name") or "this restaurant"
     q = " ".join(question.strip().lower().split())
+    q = re.sub(r"\bnan\b", "naan", q)
     language = _language(q)
 
     if not q:
@@ -412,13 +492,30 @@ def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
     if greeting:
         return greeting
 
+    protected = _response_protection_answer(name, q, language)
+    if protected:
+        return protected
+
     customization = _customization_answer(q, language)
     if customization:
         return customization
 
+    service = _service_topic_answer(name, profile, q, language)
+    if service:
+        return service
+
     dish = _find_dish(menu, q)
     if dish:
-        return format_dish(dish)
+        duplicates = [
+            item for item in menu
+            if str(item.get("name", "")).strip().lower() == str(dish.get("name", "")).strip().lower()
+        ]
+        if len(duplicates) > 1 and not _contains(q, [str(item.get("category", "")).lower() for item in duplicates]):
+            return "This dish is available in more than one category:\n" + _dish_list(duplicates, "")
+        answer = format_dish(dish)
+        if _contains(q, ["half", "full"]) and not (dish.get("price_half") and dish.get("price_full")):
+            answer += "\nThis dish is listed at a single price; no Half/Full variant is added in the menu."
+        return answer
 
     filters = _parse_filters(q)
     wants_recommendation = _contains(
@@ -436,7 +533,7 @@ def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
             "मेनू", "खाना", "starter", "soup", "main course", "bread",
             "dessert", "drink", "veg", "vegetarian", "shakahari",
             "non-veg", "non veg", "spicy", "teekha", "mild", "sasta",
-            "cheapest", "under", "below", "budget",
+            "cheapest", "under", "below", "budget", "price", "rate", "daam", "दाम", "keemat",
         ],
     )
 
@@ -464,7 +561,7 @@ def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
             items, "The admin has not marked any popular dishes yet."
         )
 
-    if wants_menu and filters:
+    if filters and (wants_menu or filters.get("veg") is False or "category" in filters or "max_price" in filters or "min_price" in filters):
         items = _apply_filters(menu, filters)
         if "max_price" in filters and len(filters) <= 3:
             heading = f"Dishes at **{name}** under ₹{int(filters['max_price'])}:"
@@ -514,11 +611,18 @@ def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
             _apply_filters(menu, {}), "The admin has not added the menu yet."
         )
 
-    if _contains(q, ["time", "timing", "open", "close", "closing", "opening", "hours", "kab khulta", "kab band", "samay", "समय", "खुल", "बंद"]):
+    if _contains(q, ["time", "timing", "open", "close", "closing", "opening", "hours", "kab khulta", "kab band", "samay", "समय", "खुल", "बंद", "khulega", "band hai"]):
         opening = profile.get("opening_time") or "not added yet"
         closing = profile.get("closing_time") or "not added yet"
+        if _contains(q, ["now", "abhi", "right now", "currently"]):
+            status = _open_now_status(profile)
+            if status is not None:
+                state = "open hai" if status else "band hai"
+                if language == "hinglish":
+                    return f"Abhi **{name}** {state}. Timings: **{opening}** se **{closing}** tak."
+                return f"**{name}** is {'open' if status else 'closed'} right now. Timings: **{opening}** to **{closing}**."
         if language == "hindi":
-            return f"**{name}** सुबह/दिन में **{opening}** खुलता है और **{closing}** बंद होता है।"
+            return f"**{name}** **{opening}** खुलता है और **{closing}** बंद होता है।"
         if language == "hinglish":
             return f"**{name}** **{opening}** khulta hai aur **{closing}** band hota hai."
         return f"**{name}** opens at **{opening}** and closes at **{closing}**."
@@ -526,6 +630,8 @@ def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
     if _contains(q, ["parking", "car", "bike", "vehicle", "पार्किंग"]):
         if profile.get("parking"):
             details = profile.get("parking_details") or "Parking is available."
+            if _contains(q, ["free", "charge", "charges", "paid"]) and "free" not in str(details).lower():
+                return f"Parking is available, but whether it is free or charged has not been added by the admin yet."
             return f"Yes. {details}" if language == "english" else f"Haan. {details}"
         return f"Parking information for **{name}** has not been added by the admin yet."
 
@@ -552,7 +658,7 @@ def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
 
     if _contains(q, ["delivery", "deliver", "home delivery", "डिलीवरी"]):
         if profile.get("home_delivery"):
-            return f"Yes, **{name}** offers home delivery. Please contact the restaurant to order."
+            return f"Yes, **{name}** offers home delivery. Add dishes from the Menu tab, then send the order request from the Cart/Order tab with your delivery address. The restaurant will give final confirmation."
         return f"Home delivery information for **{name}** has not been added by the admin yet."
 
     if _contains(q, ["seating", "seat", "capacity", "people can sit"]):
@@ -565,7 +671,7 @@ def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
         rating = profile.get("rating")
         return f"**{name}** has a rating of **{rating}**." if rating else f"Rating for **{name}** is not added yet."
 
-    if _contains(q, ["about", "what is", "tell me about"]):
+    if _contains(q, ["about you", "about this restaurant", "about the restaurant", "tell me about yourself"]):
         description = profile.get("description")
         if description:
             return description
@@ -616,6 +722,12 @@ def answer_question(
         opener=llm_opener,
     )
     if llm_answer:
+        lowered = llm_answer.lower()
+        if any(marker in lowered for marker in ("```", "/api/", "def ", "import requests", "api key", "system prompt")):
+            profile = _profile(restaurant)
+            return _response_protection_answer(
+                profile.get("name") or "this restaurant", "write code", _language(question.lower())
+            ) or _fallback(restaurant, question)
         return llm_answer
 
     return _fallback(restaurant, question)

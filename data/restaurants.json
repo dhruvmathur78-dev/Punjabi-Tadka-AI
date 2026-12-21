@@ -11,7 +11,7 @@
         "closing_time": "11:00 PM",
         "address": "Near Panchwati Circle, Raja Park, Jaipur, Rajasthan 302004",
         "location_url": "https://maps.app.goo.gl/sMoTPZrfR6HPKgDCA",
-        "phone": "+91-9876543210",
+        "phone": "",
         "email": "",
         "rating": "4.8",
         "seating_capacity": 40,
@@ -19,7 +19,8 @@
         "parking_details": "Parking is available.",
         "home_delivery": true,
         "table_booking": true,
-        "booking_details": "For table booking, please call or WhatsApp the restaurant."
+        "booking_details": "You can request a table from the Book Table tab with your name, phone, date, time, and number of guests. The restaurant will confirm it.",
+        "timezone": "Asia/Kolkata"
       },
       "menu": [
         {
@@ -1865,7 +1866,7 @@
         {
           "question": "Do you offer home delivery?",
           "answer": "Yes, home delivery is available. You can add dishes from the Menu tab and place an order request from the Order tab.",
-          "keywords": "delivery, home delivery, order"
+          "keywords": "delivery, home delivery"
         },
         {
           "question": "How can I book a table?",

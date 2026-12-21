@@ -2,8 +2,11 @@
 
 Restaurant AI has two live parts:
 
-1. **Backend API + website widget** — deploy on Render free web service.
-2. **Standalone app + Admin Panel** — deploy on Streamlit Community Cloud.
+1. **Backend API + website widget** — currently live on Railway Trial/Free at
+   https://web-production-01ac40dc.up.railway.app. Render is an alternative,
+   but it asked this account for card verification despite the Free plan.
+2. **Standalone app + Admin Panel** — Streamlit Community Cloud deployment is
+   not live yet (sign-in was blocked); steps below are for when access works.
 
 The Punjabi Tadka website stays separate. After the API is live, add the
 widget script to that website.
@@ -26,7 +29,7 @@ Never commit:
 - `data/bookings.json`
 - Any Groq/Gemini API key
 
-## Step 2 — Deploy API on Render (free)
+## Step 2 — Deploy API (Railway used; Render alternative)
 
 1. Open Render dashboard and sign in with GitHub.
 2. Choose **New → Blueprint** and select `Punjabi-Tadka-AI`.

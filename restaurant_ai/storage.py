@@ -9,6 +9,8 @@ rewriting the chat screen or the future website widget.
 from __future__ import annotations
 
 import copy
+import os
+import secrets
 import json
 import re
 from pathlib import Path
@@ -37,7 +39,7 @@ DEFAULT_DATA: dict[str, Any] = {
                 "closing_time": "11:00 PM",
                 "address": "Near Panchwati Circle, Raja Park, Jaipur, Rajasthan 302004",
                 "location_url": "https://maps.app.goo.gl/sMoTPZrfR6HPKgDCA",
-                "phone": "+91-9876543210",
+                "phone": "",  # Real number to be added by admin; do not publish a dummy number.
                 "email": "",
                 "rating": "4.8",
                 "seating_capacity": 40,
@@ -45,7 +47,8 @@ DEFAULT_DATA: dict[str, Any] = {
                 "parking_details": "Parking is available.",
                 "home_delivery": True,
                 "table_booking": True,
-                "booking_details": "For table booking, please call or WhatsApp the restaurant.",
+                "booking_details": "You can request a table from the Book Table tab with your name, phone, date, time, and number of guests. The restaurant will confirm it.",
+                "timezone": "Asia/Kolkata",
             },
             "menu": build_demo_menu(),
             "faqs": [
@@ -57,7 +60,7 @@ DEFAULT_DATA: dict[str, Any] = {
                 {
                     "question": "Do you offer home delivery?",
                     "answer": "Yes, home delivery is available. You can add dishes from the Menu tab and place an order request from the Order tab.",
-                    "keywords": "delivery, home delivery, order",
+                    "keywords": "delivery, home delivery",
                 },
                 {
                     "question": "How can I book a table?",
@@ -74,7 +77,7 @@ def slugify(text: str) -> str:
     """Make a simple, URL-friendly restaurant id, e.g. 'My Cafe' -> 'my-cafe'."""
 
     slug = re.sub(r"[^a-z0-9]+", "-", text.strip().lower()).strip("-")
-    return slug or "restaurant"
+    return (slug or "restaurant")[:48].strip("-") or "restaurant"
 
 
 def load_data(path: Path = DATA_FILE) -> dict[str, Any]:
@@ -84,8 +87,17 @@ def load_data(path: Path = DATA_FILE) -> dict[str, Any]:
         return copy.deepcopy(DEFAULT_DATA)
     with path.open("r", encoding="utf-8") as file:
         data = json.load(file)
-    if not isinstance(data, dict) or not isinstance(data.get("restaurants"), list):
-        raise ValueError("data/restaurants.json must contain a 'restaurants' list.")
+    if not isinstance(data, dict) or not isinstance(data.get("restaurants"), list) or not data["restaurants"]:
+        raise ValueError("data/restaurants.json must contain a non-empty 'restaurants' list.")
+    ids = set()
+    for restaurant in data["restaurants"]:
+        if not isinstance(restaurant, dict) or not restaurant.get("id"):
+            raise ValueError("Every restaurant must have an id.")
+        if restaurant["id"] in ids:
+            raise ValueError(f"Duplicate restaurant id: {restaurant['id']}")
+        ids.add(restaurant["id"])
+        if not isinstance(restaurant.get("profile", {}), dict) or not isinstance(restaurant.get("menu", []), list) or not isinstance(restaurant.get("faqs", []), list):
+            raise ValueError(f"Restaurant {restaurant['id']} has invalid profile/menu/faqs data.")
     return data
 
 
@@ -93,9 +105,13 @@ def save_data(data: dict[str, Any], path: Path = DATA_FILE) -> None:
     """Save all restaurants back to the JSON file."""
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as file:
-        json.dump(data, file, indent=2, ensure_ascii=False)
+    tmp = path.with_name(path.name + "." + secrets.token_hex(6) + ".tmp")
+    with tmp.open("w", encoding="utf-8") as file:
+        json.dump(data, file, indent=2, ensure_ascii=False, allow_nan=False)
         file.write("\n")
+        file.flush()
+        os.fsync(file.fileno())
+    tmp.replace(path)
 
 
 def get_restaurant(data: dict[str, Any], restaurant_id: str) -> dict[str, Any] | None:
@@ -129,7 +145,7 @@ def new_restaurant(data: dict[str, Any], name: str) -> dict[str, Any]:
             "opening_time": "11:00 AM",
             "closing_time": "11:00 PM",
             "address": "",
-            "location_url": "https://maps.app.goo.gl/sMoTPZrfR6HPKgDCA",
+            "location_url": "",
             "phone": "",
             "email": "",
             "rating": "",
@@ -139,6 +155,7 @@ def new_restaurant(data: dict[str, Any], name: str) -> dict[str, Any]:
             "home_delivery": False,
             "table_booking": False,
             "booking_details": "",
+            "timezone": "",
         },
         "menu": [],
         "faqs": [],

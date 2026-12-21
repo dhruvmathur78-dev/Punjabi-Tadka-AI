@@ -21,8 +21,9 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
-from pydantic import BaseModel, Field
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from restaurant_ai.api_service import (
     ApiError,
@@ -33,6 +34,18 @@ from restaurant_ai.api_service import (
 )
 
 BASE_DIR = Path(__file__).resolve().parent
+
+def _load_dotenv() -> None:
+    env_file = BASE_DIR / ".env"
+    if not env_file.exists():
+        return
+    for line in env_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+_load_dotenv()
 WIDGET_FILE = BASE_DIR / "widget" / "restaurant-ai-widget.js"
 DEMO_FILE = BASE_DIR / "examples" / "embed-demo.html"
 
@@ -45,7 +58,7 @@ app = FastAPI(
 # The widget must work on restaurant websites with other domains. For a real
 # production launch, restrict this to known restaurant website domains.
 allowed_origins = [
-    origin.strip()
+    origin.strip().rstrip("/")
     for origin in os.getenv("ALLOWED_ORIGINS", "*").split(",")
     if origin.strip()
 ]
@@ -62,9 +75,16 @@ _request_times: dict[str, deque[float]] = defaultdict(deque)
 
 
 def rate_limit(request: Request, limit: int = 60, window_seconds: int = 60) -> None:
-    client = request.client.host if request.client else "unknown"
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    client = forwarded or (request.client.host if request.client else "unknown")
+    parts = [part for part in request.url.path.split("/") if part]
+    route = "/".join(parts[:2] + parts[3:]) if len(parts) > 2 and parts[:2] == ["api", "restaurants"] else request.url.path
+    bucket = f"{client}:{request.method}:{route}"
     now = time.monotonic()
-    times = _request_times[client]
+    if len(_request_times) > 5000:
+        for key in [k for k, v in _request_times.items() if not v or now - v[-1] > window_seconds]:
+            del _request_times[key]
+    times = _request_times[bucket]
     while times and now - times[0] > window_seconds:
         times.popleft()
     if len(times) >= limit:
@@ -75,31 +95,44 @@ def rate_limit(request: Request, limit: int = 60, window_seconds: int = 60) -> N
     times.append(now)
 
 
+class HistoryItem(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    role: str = Field(max_length=20)
+    content: str = Field(max_length=4000)
+
+
 class ChatRequest(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
     question: str = Field(min_length=1, max_length=1000)
-    history: list[dict[str, Any]] = Field(default_factory=list, max_length=6)
+    history: list[HistoryItem] = Field(default_factory=list, max_length=6)
 
 
 class OrderItem(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
     name: str = Field(min_length=1, max_length=200)
     variant: str = Field(default="Regular", max_length=50)
+    category: str = Field(default="", max_length=100)
     quantity: int = Field(default=1, ge=1, le=50)
 
 
 class Customer(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
     name: str = Field(min_length=1, max_length=100)
     phone: str = Field(min_length=5, max_length=30)
     order_type: str = Field(default="Pickup", max_length=50)
     address: str = Field(default="", max_length=500)
     note: str = Field(default="", max_length=500)
+    idempotency_key: str = Field(default="", max_length=100)
 
 
 class OrderRequest(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
     customer: Customer
     items: list[OrderItem] = Field(min_length=1, max_length=50)
 
 
 class BookingRequest(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
     customer: Customer
     date: str = Field(min_length=10, max_length=10)
     time: str = Field(min_length=4, max_length=10)
@@ -116,6 +149,7 @@ def _call(function, *args, **kwargs):
 
 @app.get("/")
 @app.get("/health")
+@app.head("/health")
 def health() -> dict[str, Any]:
     return {
         "service": "Restaurant AI API",
@@ -135,7 +169,7 @@ def get_restaurant(restaurant_id: str, request: Request) -> dict[str, Any]:
 @app.post("/api/restaurants/{restaurant_id}/chat")
 def post_chat(restaurant_id: str, payload: ChatRequest, request: Request) -> dict[str, Any]:
     rate_limit(request, limit=30)
-    return _call(chat, restaurant_id, payload.question, payload.history)
+    return _call(chat, restaurant_id, payload.question, [item.model_dump() for item in payload.history])
 
 
 @app.post("/api/restaurants/{restaurant_id}/orders")
@@ -175,3 +209,25 @@ def widget_js() -> FileResponse:
 @app.get("/demo", response_class=HTMLResponse)
 def demo_page() -> HTMLResponse:
     return HTMLResponse(DEMO_FILE.read_text(encoding="utf-8"))
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    errors = [
+        {"type": error.get("type"), "loc": error.get("loc"), "msg": error.get("msg")}
+        for error in exc.errors()
+    ]
+    return JSONResponse({"detail": errors}, status_code=422)
+
+
+@app.middleware("http")
+async def security_and_size_guard(request: Request, call_next):
+    body = await request.body()
+    if len(body) > 65_536:
+        response = JSONResponse({"detail": "Request body too large."}, status_code=413)
+    else:
+        response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    return response

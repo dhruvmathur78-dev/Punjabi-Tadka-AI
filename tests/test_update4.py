@@ -50,7 +50,7 @@ class Update4Test(unittest.TestCase):
                 "punjabi-tadka",
                 {
                     "name": "Test",
-                    "phone": "9999999999",
+                    "phone": "9876543210",
                     "order_type": "Pickup",
                     # A browser trying to send a fake price must be ignored.
                     "price": 1,
@@ -73,7 +73,7 @@ class Update4Test(unittest.TestCase):
     def test_order_rejects_unknown_and_mrp_dish(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "orders.json"
-            customer = {"name": "Test", "phone": "9999999999"}
+            customer = {"name": "Test", "phone": "9876543210"}
             with self.assertRaises(ApiError):
                 create_order_request(
                     "punjabi-tadka", customer,
@@ -92,7 +92,7 @@ class Update4Test(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             result = create_booking_request(
                 "punjabi-tadka",
-                {"name": "Test", "phone": "9999999999"},
+                {"name": "Test", "phone": "9876543210"},
                 tomorrow,
                 "19:00",
                 4,
@@ -103,7 +103,7 @@ class Update4Test(unittest.TestCase):
             with self.assertRaises(ApiError):
                 create_booking_request(
                     "punjabi-tadka",
-                    {"name": "Test", "phone": "9999999999"},
+                    {"name": "Test", "phone": "9876543210"},
                     tomorrow,
                     "09:00",
                     4,

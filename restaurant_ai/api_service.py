@@ -14,6 +14,7 @@ Security rules:
 from __future__ import annotations
 
 import os
+import re
 from datetime import date, datetime, time
 from pathlib import Path
 from typing import Any
@@ -50,20 +51,34 @@ def public_restaurant(
     restaurant_id: str, data: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     restaurant = _restaurant_or_404(restaurant_id, data)
+    profile_keys = (
+        "name", "tagline", "type", "description", "opening_time", "closing_time",
+        "address", "location_url", "phone", "email", "rating", "seating_capacity",
+        "parking", "parking_details", "home_delivery", "table_booking", "booking_details", "timezone",
+    )
+    menu_keys = (
+        "name", "category", "price", "price_half", "price_full", "veg",
+        "spice_level", "popular", "available", "description", "image_url",
+    )
     menu = []
     for item in restaurant.get("menu", []):
-        if not item.get("available", True):
+        if not isinstance(item, dict) or item.get("available", True) is not True and str(item.get("available", True)).lower() not in {"true", "1", "yes"}:
             continue
-        public_item = dict(item)
+        public_item = {key: item.get(key) for key in menu_keys if key in item}
         public_item["variants"] = [
             {"name": name, "price": price} for name, price in dish_variants(item)
         ]
         menu.append(public_item)
+    profile = restaurant.get("profile", {}) or {}
     return {
         "id": restaurant.get("id"),
-        "profile": restaurant.get("profile", {}),
+        "profile": {key: profile.get(key) for key in profile_keys if key in profile},
         "menu": menu,
-        "faqs": restaurant.get("faqs", []),
+        "faqs": [
+            {key: faq.get(key) for key in ("question", "answer", "keywords") if key in faq}
+            for faq in restaurant.get("faqs", [])
+            if isinstance(faq, dict)
+        ],
     }
 
 
@@ -104,6 +119,19 @@ def chat(
     }
 
 
+def _valid_phone(phone: str) -> bool:
+    digits = re.sub(r"\D", "", phone)
+    return (
+        10 <= len(digits) <= 15
+        and len(set(digits)) > 1
+        and bool(re.fullmatch(r"\+?[0-9][0-9\s\-()]*", phone))
+    )
+
+
+def _clean_text(value: Any) -> str:
+    return re.sub(r"[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]", "", str(value or "")).strip()
+
+
 def create_order_request(
     restaurant_id: str,
     customer: dict[str, Any],
@@ -112,32 +140,67 @@ def create_order_request(
     orders_path: Path = ORDERS_FILE,
 ) -> dict[str, Any]:
     restaurant = _restaurant_or_404(restaurant_id, data)
-    name = str(customer.get("name", "")).strip()
+    name = _clean_text(customer.get("name", ""))
     phone = str(customer.get("phone", "")).strip()
     order_type = str(customer.get("order_type", "Pickup")).strip() or "Pickup"
-    address = str(customer.get("address", "")).strip()
-    note = str(customer.get("note", "")).strip()
+    address = _clean_text(customer.get("address", ""))
+    note = _clean_text(customer.get("note", ""))
     if not name or not phone:
         raise ApiError("Please add your name and phone/WhatsApp.")
+    if len(name) > 100 or len(address) > 500 or len(note) > 500:
+        raise ApiError("Name, address, or note is too long.")
+    if not _valid_phone(phone):
+        raise ApiError("Please enter a valid phone/WhatsApp number.")
+    order_types = {value.lower(): value for value in ("Pickup", "Home delivery", "Dine-in")}
+    if order_type.lower() not in order_types:
+        raise ApiError("Please choose Pickup, Home delivery, or Dine-in.")
+    order_type = order_types[order_type.lower()]
     if order_type == "Home delivery" and not address:
         raise ApiError("Please add the delivery address.")
+    if order_type == "Home delivery" and not restaurant.get("profile", {}).get("home_delivery"):
+        raise ApiError("Home delivery is not available for this restaurant yet.")
     if not requested_items:
         raise ApiError("Your cart is empty.")
     if len(requested_items) > 50:
         raise ApiError("Too many items in one order request.")
 
-    menu_by_name = {
-        str(item.get("name", "")).strip().lower(): item
-        for item in restaurant.get("menu", [])
-        if item.get("available", True)
-    }
+    menu_items = [
+        item for item in restaurant.get("menu", [])
+        if isinstance(item, dict) and (item.get("available", True) is True or str(item.get("available", True)).lower() in {"true", "1", "yes"})
+    ]
     cart: dict[str, dict[str, Any]] = {}
     for requested in requested_items:
         dish_name = str(requested.get("name", "")).strip()
-        item = menu_by_name.get(dish_name.lower())
-        if not item:
+        candidates = [
+            item for item in menu_items
+            if str(item.get("name", "")).strip().lower() == dish_name.lower()
+        ]
+        if not candidates:
             raise ApiError(f"Dish not found in this restaurant's menu: {dish_name}")
         variant = str(requested.get("variant", "Regular")).strip() or "Regular"
+        category = str(requested.get("category", "")).strip().lower()
+        if category:
+            candidates = [
+                item for item in candidates
+                if str(item.get("category", "")).strip().lower() == category
+            ]
+            if not candidates:
+                raise ApiError(f"Dish not found in this category: {dish_name}")
+        if len(candidates) > 1:
+            variant_matches = [
+                item for item in candidates
+                if variant.lower() in {name.lower() for name, _ in dish_variants(item)}
+            ]
+            if len(variant_matches) == 1:
+                candidates = variant_matches
+            else:
+                raise ApiError(
+                    f"{dish_name} is available in more than one category. "
+                    "Please choose the category and try again."
+                )
+        item = candidates[0]
+        if isinstance(requested.get("quantity", 1), bool):
+            raise ApiError(f"Invalid quantity for {dish_name}.")
         try:
             quantity = int(requested.get("quantity", 1))
         except (TypeError, ValueError):
@@ -149,21 +212,29 @@ def create_order_request(
         except ValueError as error:
             raise ApiError(str(error)) from None
 
-    order = create_order(
-        restaurant_id,
-        restaurant.get("profile", {}).get("name", restaurant_id),
-        {
-            "name": name,
-            "phone": phone,
-            "order_type": order_type,
-            "address": address,
-            "note": note,
-            "source": "website-widget",
-        },
-        cart_items(cart),
-        cart_total(cart),
-        path=orders_path,
-    )
+    if sum(item["quantity"] for item in cart.values()) > 200:
+        raise ApiError("Too many items in one order request. Please contact the restaurant for bulk orders.")
+    if cart_total(cart) > 50000:
+        raise ApiError("Order total is too large for an online request. Please contact the restaurant.")
+    try:
+        order = create_order(
+            restaurant_id,
+            restaurant.get("profile", {}).get("name", restaurant_id),
+            {
+                "name": name,
+                "phone": phone,
+                "order_type": order_type,
+                "address": address,
+                "note": note,
+                "source": "website-widget",
+                "idempotency_key": str(customer.get("idempotency_key", "")).strip()[:100],
+            },
+            cart_items(cart),
+            cart_total(cart),
+            path=orders_path,
+        )
+    except ValueError as error:
+        raise ApiError(str(error), 409) from None
     return {
         "order_id": order["id"],
         "status": order["status"],
@@ -184,10 +255,14 @@ def create_booking_request(
     bookings_path: Path = BOOKINGS_FILE,
 ) -> dict[str, Any]:
     restaurant = _restaurant_or_404(restaurant_id, data)
-    name = str(customer.get("name", "")).strip()
+    name = _clean_text(customer.get("name", ""))
     phone = str(customer.get("phone", "")).strip()
     if not name or not phone:
         raise ApiError("Please add your name and phone/WhatsApp.")
+    if len(name) > 100 or len(str(note or "")) > 500:
+        raise ApiError("Name or note is too long.")
+    if not _valid_phone(phone):
+        raise ApiError("Please enter a valid phone/WhatsApp number.")
     try:
         booking_date = date.fromisoformat(str(booking_date_text))
     except ValueError:
@@ -201,27 +276,34 @@ def create_booking_request(
             continue
     if booking_time is None:
         raise ApiError("Please choose a valid booking time.")
+    if isinstance(guests, bool):
+        raise ApiError("Please enter the number of guests.")
     try:
         guests = int(guests)
     except (TypeError, ValueError):
         raise ApiError("Please enter the number of guests.") from None
 
+    if not restaurant.get("profile", {}).get("table_booking"):
+        raise ApiError("Table booking is not available for this restaurant yet.")
     errors = validate_booking(
         restaurant.get("profile", {}), booking_date, booking_time, guests
     )
     if errors:
         raise ApiError(" ".join(errors))
 
-    booking = create_booking(
-        restaurant_id,
-        restaurant.get("profile", {}).get("name", restaurant_id),
-        {"name": name, "phone": phone, "source": "website-widget"},
-        booking_date.isoformat(),
-        booking_time.strftime("%I:%M %p"),
-        guests,
-        str(note or "").strip(),
-        path=bookings_path,
-    )
+    try:
+        booking = create_booking(
+            restaurant_id,
+            restaurant.get("profile", {}).get("name", restaurant_id),
+            {"name": name, "phone": phone, "source": "website-widget", "idempotency_key": str(customer.get("idempotency_key", "")).strip()[:100]},
+            booking_date.isoformat(),
+            booking_time.strftime("%I:%M %p"),
+            guests,
+            _clean_text(note),
+            path=bookings_path,
+        )
+    except ValueError as error:
+        raise ApiError(str(error), 409) from None
     return {
         "booking_id": booking["id"],
         "status": booking["status"],

@@ -87,7 +87,7 @@ class Update2Test(unittest.TestCase):
 
         unknown = answer_question(
             self.restaurant,
-            "Can you arrange a birthday decoration with balloons?",
+            "Do you have a swimming pool on the roof?",
             llm_config=config,
             llm_opener=fake_opener,
         )
