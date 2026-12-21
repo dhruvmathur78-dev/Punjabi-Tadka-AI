@@ -21,8 +21,10 @@ Punjabi Tadka is included as the demo restaurant with a full 141-item menu.
 
 ## Deployment
 
-Live demo API/widget: https://web-production-01ac40dc.up.railway.app/demo
-(Railway Trial/Free). The widget is connected to the Punjabi Tadka website.
+- Live Punjabi Tadka website + widget: https://dhruvmathur78-dev.github.io/punjabi-tadka-website/
+- Live API/widget demo: https://web-production-01ac40dc.up.railway.app/demo
+  (Railway Trial/Free)
+- Friend/company testing checklist: **[FRIEND_TESTING_GUIDE.md](FRIEND_TESTING_GUIDE.md)**
 Streamlit standalone deployment is not live yet. See
 **[DEPLOYMENT.md](DEPLOYMENT.md)**; note Render asked for card verification
 for this account, so Railway was used instead. API keys belong only in host
@@ -213,8 +215,9 @@ Restaurant-AI/
 
 - Updates 1-6: foundation, smart chat, cart/booking, widget/API, deployment,
   greetings/customization/Groq fixes
-- Bug-hunt rounds: response protection, validation, widget and API hardening
-  (see `REPORT_BUG_HUNT.md`; local fixes deploy only after owner approval)
+- Bug-hunt rounds 1-2: 31 grouped bugs fixed and deployed live on
+  21 December 2026 (see `REPORT_BUG_HUNT.md`); final-finish polish is local
+  until the owner approves the next push
 - Next production step: real database, notifications, and payment integration
 
 ## Author

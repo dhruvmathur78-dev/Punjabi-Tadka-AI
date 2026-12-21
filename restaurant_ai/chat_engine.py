@@ -331,7 +331,7 @@ def _greeting_answer(name: str, question: str, language: str) -> str | None:
     )
 
 
-def _customization_answer(question: str, language: str) -> str | None:
+def _customization_answer(question: str, language: str, menu: list[dict[str, Any]] | None = None) -> str | None:
     """Handle order-customisation conversation before generic menu/FAQ rules."""
 
     custom_words = [
@@ -362,6 +362,42 @@ def _customization_answer(question: str, language: str) -> str | None:
             "कम मिर्च", "बिना प्याज", "बिना लहसुन",
         ],
     )
+
+    dish = _find_dish(menu or [], question)
+    dish_name = str(dish.get("name", "")).strip() if dish else ""
+    if dish_name and specific:
+        if language == "hindi":
+            return (
+                f"ज़रूर, **{dish_name}** के लिए आपकी यह customization नोट कर ली है। "
+                "कृपया ऑर्डर करते समय इसे order note में भी लिख दें, ताकि restaurant confirm कर सके।"
+            )
+        if language == "hinglish":
+            return (
+                f"Sure, **{dish_name}** ke liye aapki yeh customization note kar li hai. "
+                "Order karte time ise order note mein bhi likh dijiye, taaki restaurant confirm kar sake."
+            )
+        return (
+            f"Sure, I have noted that customization for **{dish_name}**. "
+            "Please also write it in the order note when you place your order so the restaurant can confirm it."
+        )
+    if dish_name:
+        if language == "hindi":
+            return (
+                f"ज़रूर, **{dish_name}** के लिए हम आपकी पसंद नोट कर सकते हैं। आप किस तरह की customization चाहते हैं — "
+                "कम/ज़्यादा तीखा, बिना प्याज़, बिना लहसुन, Jain, extra cheese/butter, या कुछ और? "
+                "Final confirmation restaurant करेगा।"
+            )
+        if language == "hinglish":
+            return (
+                f"Sure, **{dish_name}** ke liye hum aapki preference note kar sakte hain. "
+                "Aap kis type ki customization chahte hain — kam/zyada teekha, bina pyaaz, bina lahsun, "
+                "Jain, extra cheese/butter, ya kuch aur? Final confirmation restaurant karega."
+            )
+        return (
+            f"Sure, we can note your preference for **{dish_name}**. What would you like to customize — "
+            "less/more spicy, no onion, no garlic, Jain, extra cheese/butter, or something else? "
+            "The restaurant will give the final confirmation."
+        )
 
     if language == "hindi":
         if specific:
@@ -496,7 +532,7 @@ def _local_answer(restaurant: dict[str, Any], question: str) -> str | None:
     if protected:
         return protected
 
-    customization = _customization_answer(q, language)
+    customization = _customization_answer(q, language, menu)
     if customization:
         return customization
 

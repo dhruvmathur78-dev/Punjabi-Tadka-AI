@@ -104,3 +104,36 @@ nothing pushed/deployed.** Tests after Round 2: **73 passed**,
 - JSON storage, in-memory rate limit, no CAPTCHA, no payment/notifications, Streamlit blocked, exposed Groq key revocation unconfirmed.
 - Menu data still has confusing duplicate/near-duplicate names and inferred spice levels; category handling prevents wrong pricing, but admin should review names/descriptions/images.
 - Streamlit AppTest still not re-run in this environment; `main.py` syntax-checked and logic unit-tested.
+
+## Final-finish pass (21 December 2026, local only)
+
+Before friend testing: README now lists live website + API demo links and
+links the new `FRIEND_TESTING_GUIDE.md` (test links, customer + bug-hunter
+checklists, TEST-order guidance, exact bug-report format, known limits);
+README status corrected (bug-hunt fixes deployed 21 Dec, final polish local);
+project tree updated. `DEPLOYMENT.md` now names the current Railway service/
+domain/origin first and keeps Render only as alternative; host references
+generalised. API version bumped `0.5.0` -> `0.6.5` to match Update 6.5 era.
+Live links checked HTTP 200: website, API health, demo, GitHub repo.
+No dummy phone remains in demo data (only test fixtures use a sample number).
+This final-finish pass is local only until Dhruv approves push/deploy.
+
+## Final visual polish (21 December 2026, local only)
+
+Browser QA before friend testing reported five visual/UX issues; each was
+verified from code (chip/greeting wording in the report differed from code,
+so code was treated as truth — chips already had inline dark-on-white
+`!important` styles and were kept readable):
+
+| # | Issue | Fix |
+|---|-------|-----|
+| 32 | No visible close × in widget header (only floating button / Escape). | Visible round × button (`#rai-close`, aria-label "Close Restaurant AI") in header, wired to shared `closePanel()` also used by Escape; focus returns to Chat / Order button. |
+| 33 | Switching tabs (e.g. Menu) opened scrolled down; search off-screen. | `showView()` sets `#rai-body` `scrollTop = 0` on every tab switch. |
+| 34 | Book Table date/time inputs overflowed on mobile. | `#rai-panel input[type=date/time]` now `box-sizing:border-box;min-width:0;max-width:100%;width:100%`; form labels `display:block;min-width:0`; body `overflow-x:hidden`. |
+| 35 | Empty cart still showed full order form; delivery address shown for Pickup. | `updateOrderFormVisibility()`: order form hidden when cart empty, delivery-address field shown + required only for Home delivery (cleared otherwise). Order-status div moved outside the form so the success/order-ID message stays visible after cart clears. |
+| 36 | Customization answer asked "which dish?" even when dish was named (e.g. `chur chur nan me jyada mirchi…`). | `_customization_answer` now receives the menu, finds the named dish, and acknowledges it (`**Chur Chur Naan** ke liye…`) in English/Hinglish/Hindi; only asks which dish when none is named. |
+
+Tests after final polish: **75 passed**, `node --check` OK.
+This polish is local only until Dhruv approves push/deploy; after deploy,
+hard-refresh/cache-bust may be needed before the friend tests, and the
+suggestion-chip readability still needs confirmation in a real browser.

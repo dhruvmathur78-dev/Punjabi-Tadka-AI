@@ -31,6 +31,12 @@ Never commit:
 
 ## Step 2 — Deploy API (Railway used; Render alternative)
 
+Current live service: Railway project `desirable-forgiveness`, service
+`restaurant-ai-api`, public domain `web-production-01ac40dc.up.railway.app`,
+health check `/health`, `ALLOWED_ORIGINS=https://dhruvmathur78-dev.github.io`.
+Railway auto-deploys from GitHub `main`. The Render steps below are only an
+alternative if Railway trial/credit ends.
+
 1. Open Render dashboard and sign in with GitHub.
 2. Choose **New → Blueprint** and select `Punjabi-Tadka-AI`.
    Render reads `render.yaml` automatically.
@@ -87,7 +93,7 @@ After the website is live and the API URL is known, add this before
 </script>
 ```
 
-Then set Render `ALLOWED_ORIGINS` to the website origin, for example:
+Then set the API host `ALLOWED_ORIGINS` to the website origin, for example:
 
 ```text
 https://dhruvmathur78-dev.github.io
@@ -100,7 +106,7 @@ use that domain instead.
 
 1. Create a free Groq key from the Groq console.
 2. Add it only in deployment secrets:
-   - Render → `restaurant-ai-api` → Environment → `GROQ_API_KEY`
+   - Railway → `restaurant-ai-api` → Variables → `GROQ_API_KEY` (or Render Environment if using Render)
    - Streamlit Cloud → App settings → Secrets:
 
      ```toml
@@ -138,11 +144,11 @@ only for open-ended questions local data cannot answer.
 
 ## Known free-deployment limits
 
-- Render free API can sleep after inactivity; first widget request may take
+- Free API hosting can sleep after inactivity; first widget request may take
   about a minute to wake.
 - Streamlit free app can sleep after inactivity; visitor may need to wake it.
 - JSON data/admin/order/booking files are not a production database.
-- Streamlit and Render do not share the same local disk, so admin edits made
+- Streamlit and the API host do not share the same local disk, so admin edits made
   in Streamlit may not automatically appear in the API until data is moved
   to a shared database or redeployed from GitHub.
 - No online payment or automatic WhatsApp/SMS/email notification yet.

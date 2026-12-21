@@ -112,12 +112,14 @@
     "box-shadow:0 18px 55px rgba(0,0,0,.32);display:none;flex-direction:column;overflow:hidden;",
     "font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;color-scheme:light}",
     "#rai-panel.rai-open{display:flex}",
-    ".rai-head{background:" + color + ";color:#fff;padding:14px 16px}",
+    ".rai-head{background:" + color + ";color:#fff;padding:14px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}",
+    ".rai-head-text{min-width:0}",
+    ".rai-close{flex:0 0 auto;border:0;background:rgba(255,255,255,.18);color:#fff;width:36px;height:36px;border-radius:999px;font-size:24px;line-height:1;cursor:pointer}",
     ".rai-head h3{margin:0;font-size:18px}.rai-head p{margin:2px 0 0;opacity:.88;font-size:12px}",
     ".rai-tabs{display:flex;border-bottom:1px solid #e3e8e4;background:#f7faf7}",
     ".rai-tab{flex:1;border:0;background:transparent;padding:11px 4px;cursor:pointer;font-weight:600;color:#405047}",
     ".rai-tab.rai-active{color:" + color + ";box-shadow:inset 0 -3px " + color + "}",
-    ".rai-body{flex:1;overflow:auto;padding:14px;background:#fbfdfb!important;color:#17211a!important}",
+    ".rai-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:14px;background:#fbfdfb!important;color:#17211a!important;box-sizing:border-box}",
     "#rai-panel .rai-msg,#rai-panel .rai-bot,#rai-panel .rai-suggestions{color:#17211a!important}",
     "#rai-panel .rai-bot{background:#eef5ef!important}",
     "#rai-panel .rai-chip{background:#fff!important;color:#17211a!important}",
@@ -142,7 +144,8 @@
     ".rai-row{display:flex;gap:8px;align-items:center;justify-content:space-between}",
     ".rai-card select,.rai-card input,.rai-form input,.rai-form select,.rai-form textarea{",
     "width:100%;box-sizing:border-box;border:1px solid #ccd8ce;border-radius:10px;padding:10px;margin:5px 0 10px;background:#fff;color:#17211a}",
-    ".rai-form label{font-weight:600;font-size:13px;color:#17211a}",
+    ".rai-form label{display:block;min-width:0;font-weight:600;font-size:13px;color:#17211a}",
+    "#rai-panel input[type=date],#rai-panel input[type=time]{box-sizing:border-box;min-width:0;max-width:100%;width:100%}",
     ".rai-status{padding:10px 12px;border-radius:12px;background:#eef5ef;color:#17211a;margin:10px 0}",
     ".rai-error{background:#fff0f0;color:#8b1e1e}",
     ".rai-search{width:100%;box-sizing:border-box;border:1px solid #ccd8ce;border-radius:999px;padding:11px 14px;background:#fff;color:#17211a}",
@@ -163,14 +166,15 @@
   panel.setAttribute("aria-label", "Restaurant AI chat and ordering");
   panel.setAttribute("role", "dialog");
   panel.innerHTML =
-    '<div class="rai-head"><h3 id="rai-title">Restaurant AI</h3>' +
+    '<div class="rai-head"><div class="rai-head-text"><h3 id="rai-title">Restaurant AI</h3>' +
     '<p id="rai-subtitle">Chat, menu, order request and table booking</p></div>' +
+    '<button type="button" class="rai-close" id="rai-close" aria-label="Close Restaurant AI">×</button></div>' +
     '<nav class="rai-tabs">' +
     '<button type="button" class="rai-tab rai-active" data-view="chat" aria-selected="true">Chat</button>' +
     '<button type="button" class="rai-tab" data-view="menu" aria-selected="false">Menu</button>' +
     '<button type="button" class="rai-tab" data-view="cart" aria-selected="false">Cart <span id="rai-cart-count"></span></button>' +
     '<button type="button" class="rai-tab" data-view="book" aria-selected="false">Book Table</button></nav>' +
-    '<div class="rai-body">' +
+    '<div class="rai-body" id="rai-body">' +
     '<div class="rai-view rai-active" id="rai-view-chat">' +
     '<div id="rai-messages" aria-live="polite"></div><div class="rai-suggestions" id="rai-suggestions"></div></div>' +
     '<div class="rai-view" id="rai-view-menu">' +
@@ -180,12 +184,12 @@
     '<form class="rai-form" id="rai-order-form">' +
     '<label>Your name<input name="name" required maxlength="100" autocomplete="name"></label>' +
     '<label>Phone / WhatsApp<input name="phone" required type="tel" inputmode="tel" maxlength="30" autocomplete="tel"></label>' +
-    '<label>Order type<select name="order_type"><option>Pickup</option>' +
+    '<label>Order type<select name="order_type" id="rai-order-type"><option>Pickup</option>' +
     '<option>Home delivery</option><option>Dine-in</option></select></label>' +
-    '<label>Delivery address<textarea name="address" rows="2" maxlength="500"></textarea></label>' +
+    '<label id="rai-address-label" style="display:none">Delivery address<textarea name="address" id="rai-address" rows="2" maxlength="500"></textarea></label>' +
     '<label>Note<textarea name="note" rows="2" maxlength="500"></textarea></label>' +
-    '<button class="rai-primary" type="submit" style="width:100%">Place order request</button>' +
-    '<div id="rai-order-status" aria-live="polite"></div></form></div>' +
+    '<button class="rai-primary" type="submit" style="width:100%">Place order request</button></form>' +
+    '<div id="rai-order-status" aria-live="polite"></div></div>' +
     '<div class="rai-view" id="rai-view-book">' +
     '<form class="rai-form" id="rai-booking-form">' +
     '<label>Your name<input name="name" required maxlength="100" autocomplete="name"></label>' +
@@ -213,6 +217,7 @@
     });
     el("rai-chat-form").style.display = name === "chat" ? "flex" : "none";
     if (name === "cart") renderCart();
+    el("rai-body").scrollTop = 0;
   }
   panel.querySelectorAll(".rai-tab").forEach(function (tab) {
     tab.addEventListener("click", function () { showView(tab.dataset.view); });
@@ -303,6 +308,14 @@
     });
   }
 
+  function updateOrderFormVisibility() {
+    var hasItems = cartItems().length > 0;
+    el("rai-order-form").style.display = hasItems ? "" : "none";
+    var isDelivery = el("rai-order-type").value === "Home delivery";
+    el("rai-address-label").style.display = isDelivery ? "" : "none";
+    el("rai-address").required = isDelivery;
+    if (!isDelivery) el("rai-address").value = "";
+  }
   function updateCartCount() {
     var count = cartCount();
     el("rai-cart-count").textContent = count ? "(" + count + ")" : "";
@@ -313,6 +326,7 @@
     if (!items.length) {
       el("rai-cart-list").innerHTML =
         '<p class="rai-status">Your cart is empty. Add dishes from the Menu tab.</p>';
+      updateOrderFormVisibility();
       return;
     }
     el("rai-cart-list").innerHTML = items.map(function (item) {
@@ -325,6 +339,7 @@
         '<button type="button" class="rai-chip rai-remove" data-key="' + esc(item.key) + '">Remove</button></span></div></div>';
     }).join("") + '<h3>Total: ' + money(cartTotal()) + "</h3>" +
       '<p class="rai-muted">Taxes/delivery and final confirmation are as confirmed by the restaurant. No online payment is taken here.</p>';
+    updateOrderFormVisibility();
     el("rai-cart-list").querySelectorAll(".rai-plus").forEach(function (btn) {
       btn.addEventListener("click", function () { state.cart[btn.dataset.key].quantity = Math.min(50, state.cart[btn.dataset.key].quantity + 1); renderCart(); });
     });
@@ -372,6 +387,14 @@
       });
   }
 
+  function closePanel() {
+    panel.classList.remove("rai-open");
+    button.setAttribute("aria-expanded", "false");
+    button.focus();
+  }
+  el("rai-close").addEventListener("click", closePanel);
+  el("rai-order-type").addEventListener("change", updateOrderFormVisibility);
+  updateOrderFormVisibility();
   button.addEventListener("click", function () {
     panel.classList.toggle("rai-open");
     var open = panel.classList.contains("rai-open");
@@ -379,11 +402,7 @@
     if (open) { loadRestaurant(); el("rai-question").focus(); }
   });
   panel.addEventListener("keydown", function (event) {
-    if (event.key === "Escape") {
-      panel.classList.remove("rai-open");
-      button.setAttribute("aria-expanded", "false");
-      button.focus();
-    }
+    if (event.key === "Escape") closePanel();
   });
   el("rai-chat-form").addEventListener("submit", function (event) {
     event.preventDefault();
