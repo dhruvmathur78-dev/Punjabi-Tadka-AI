@@ -24,6 +24,8 @@ from typing import Any, Callable
 
 logger = logging.getLogger(__name__)
 
+from restaurant_ai.security_log import log_security_event
+
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -354,7 +356,7 @@ def ask_llm(
             answer = provider(config, system_prompt, question, history, opener=opener)
             if answer:
                 return answer
-            logger.warning("%s returned an empty answer", provider_name)
+            log_security_event("llm_provider_error", provider=provider_name, reason="empty_answer")
         except urllib.error.HTTPError as error:
             # Log status/message for diagnosis, never the API key.
             detail = ""
@@ -365,12 +367,7 @@ def ask_llm(
             for secret in (config.groq_api_key, config.gemini_api_key):
                 if secret:
                     detail = detail.replace(secret, "[redacted]")
-            logger.warning(
-                "%s request failed: HTTP %s %s",
-                provider_name,
-                error.code,
-                " ".join(detail.split()),
-            )
+            log_security_event("llm_provider_error", provider=provider_name, status=error.code)
         except (
             urllib.error.URLError,
             TimeoutError,
@@ -380,7 +377,5 @@ def ask_llm(
             ValueError,
             json.JSONDecodeError,
         ) as error:
-            logger.warning(
-                "%s request failed: %s", provider_name, type(error).__name__
-            )
+            log_security_event("llm_provider_error", provider=provider_name, reason=type(error).__name__)
     return None

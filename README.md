@@ -104,7 +104,7 @@ pip install -r requirements-api.txt
 uvicorn api:app --reload --port 8000
 ```
 
-- API docs: http://localhost:8000/docs
+- API docs: disabled by default; local dev only with `ENABLE_API_DOCS=1` → http://localhost:8000/docs
 - Widget demo website: http://localhost:8000/demo
 - Widget JavaScript: http://localhost:8000/widget.js
 
@@ -135,7 +135,10 @@ Admin Panel also generates this code for the logged-in restaurant.
 - `GET /demo` — demo restaurant website with widget
 
 No Groq/Gemini key is sent to the browser. Keys stay in backend environment
-variables. Set `ALLOWED_ORIGINS` to restaurant website domains in production.
+variables. CORS never defaults to `*`: the default allow-list is
+`https://dhruvmathur78-dev.github.io` plus localhost dev origins, and every
+new restaurant website origin must be added to `ALLOWED_ORIGINS` on the API
+host or its widget will be blocked. See `SECURITY.md`.
 
 ## Update 5 — Deployment preparation
 

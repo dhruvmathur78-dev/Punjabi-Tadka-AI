@@ -10,7 +10,9 @@ services:
       - key: PYTHON_VERSION
         value: 3.12.7
       - key: ALLOWED_ORIGINS
-        sync: false
+        value: https://dhruvmathur78-dev.github.io
+      - key: ENVIRONMENT
+        value: production
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL

@@ -24,12 +24,17 @@ import pandas as pd
 import streamlit as st
 
 from restaurant_ai.auth import (
+    MIN_PASSWORD_LENGTH,
     RESTAURANT_ADMIN,
     SUPER_ADMIN,
     authenticate,
+    authenticate_detailed,
+    begin_totp_enrollment,
     can_manage_restaurant,
     change_password,
+    confirm_totp_enrollment,
     create_user,
+    disable_totp,
     load_users,
     save_users,
 )
@@ -654,7 +659,7 @@ with admin_tab:
         )
         setup_username = st.text_input("Main admin username", key="setup-username")
         setup_password = st.text_input(
-            "Main admin password (at least 8 characters)",
+            f"Main admin password (at least {MIN_PASSWORD_LENGTH} characters)",
             type="password",
             key="setup-password",
         )
@@ -683,12 +688,31 @@ with admin_tab:
             "their own restaurant. The main admin can manage all restaurants."
         )
         login_username = st.text_input("Username", key="login-username")
-        login_password = st.text_input("Password", type="password", key="login-password")
+        login_password = st.text_input(
+            "Password", type="password", key="login-password"
+        )
+        login_mfa_code = st.text_input(
+            "Authenticator / recovery code (only if MFA is on for your login)",
+            key="login-mfa-code",
+        )
         if st.button("Login", type="primary"):
-            logged_in_user = authenticate(users, login_username, login_password)
+            logged_in_user, reason = authenticate_detailed(
+                users, login_username, login_password, login_mfa_code.strip() or None
+            )
+            save_users(users)  # persist lockout counter / recovery-code use
             if logged_in_user:
                 st.session_state.admin_user = logged_in_user
                 st.rerun()
+            elif reason == "locked":
+                st.error(
+                    "Too many wrong attempts. This login is locked for "
+                    "15 minutes. Please wait and try again."
+                )
+            elif reason in {"mfa_required", "mfa_invalid"}:
+                st.error(
+                    "Password is correct, but a valid authenticator or "
+                    "recovery code is also needed for this login."
+                )
             else:
                 st.error("Wrong username or password.")
 
@@ -722,7 +746,7 @@ with admin_tab:
                     "Current password", type="password", key="change-current-password"
                 )
                 new_password = st.text_input(
-                    "New password (at least 8 characters)",
+                    f"New password (at least {MIN_PASSWORD_LENGTH} characters)",
                     type="password",
                     key="change-new-password",
                 )
@@ -745,6 +769,79 @@ with admin_tab:
                         st.rerun()
                     except ValueError as error:
                         st.error(str(error))
+
+            with st.expander("🛡️ Login security (MFA)"):
+                fresh_me = next(
+                    (u for u in users if u.get("username") == current_user["username"]),
+                    {},
+                )
+                if fresh_me.get("totp_enabled"):
+                    st.success("MFA (authenticator app) is ON for your login.")
+                    st.caption(
+                        "Keep your recovery codes somewhere safe and private. "
+                        "Each recovery code works only once."
+                    )
+                    disable_password = st.text_input(
+                        "Your password (to disable MFA)", type="password",
+                        key="mfa-disable-password",
+                    )
+                    disable_code = st.text_input(
+                        "Authenticator / recovery code (to disable MFA)",
+                        key="mfa-disable-code",
+                    )
+                    if st.button("Disable MFA"):
+                        try:
+                            disable_totp(users, current_user["username"],
+                                         disable_password, disable_code.strip())
+                            save_users(users)
+                            st.session_state.pop("admin_user", None)
+                            st.success("MFA disabled. Please login again.")
+                            st.rerun()
+                        except ValueError as error:
+                            st.error(str(error))
+                else:
+                    st.write(
+                        "Optional but recommended: add an authenticator app "
+                        "(Google Authenticator, Authy, 1Password) so a leaked "
+                        "password alone cannot open this login."
+                    )
+                    if st.button("Start MFA setup"):
+                        secret, uri = begin_totp_enrollment(
+                            users, current_user["username"]
+                        )
+                        save_users(users)
+                        st.session_state.mfa_setup_secret = secret
+                        st.session_state.mfa_setup_uri = uri
+                    if st.session_state.get("mfa_setup_secret"):
+                        st.write(
+                            "1. In your authenticator app, add an account by "
+                            "entering this secret key (or open the otpauth link "
+                            "on the phone with the app):"
+                        )
+                        st.code(st.session_state.mfa_setup_secret)
+                        st.code(st.session_state.mfa_setup_uri)
+                        st.write("2. Enter the 6-digit code the app shows:")
+                        confirm_code = st.text_input(
+                            "6-digit code", key="mfa-confirm-code"
+                        )
+                        if st.button("Confirm and turn MFA on"):
+                            try:
+                                recovery_codes = confirm_totp_enrollment(
+                                    users, current_user["username"],
+                                    confirm_code.strip(),
+                                )
+                                save_users(users)
+                                st.session_state.pop("mfa_setup_secret", None)
+                                st.session_state.pop("mfa_setup_uri", None)
+                                st.session_state.pop("admin_user", None)
+                                st.success(
+                                    "MFA is ON. Save these one-time recovery "
+                                    "codes privately now — they are shown only "
+                                    "once. Then login again with password + code."
+                                )
+                                st.code("\n".join(recovery_codes))
+                            except ValueError as error:
+                                st.error(str(error))
 
             if is_super_admin:
                 with st.expander("➕ Add a new restaurant / cafe"):
@@ -779,7 +876,7 @@ with admin_tab:
                         "Restaurant admin username", key="restaurant-admin-username"
                     )
                     restaurant_admin_password = st.text_input(
-                        "Temporary password (at least 8 characters)",
+                        f"Temporary password (at least {MIN_PASSWORD_LENGTH} characters)",
                         type="password",
                         key="restaurant-admin-password",
                     )
@@ -846,7 +943,10 @@ with admin_tab:
                 st.code(embed_code, language="html")
                 st.caption(
                     "No API key goes in this code. Groq/Gemini keys stay only "
-                    "in backend environment variables / deployment secrets."
+                    "in backend environment variables / deployment secrets. "
+                    "For a new restaurant website, its exact origin "
+                    "(https://their-domain) must also be added to the API "
+                    "host's ALLOWED_ORIGINS, or the widget will be blocked."
                 )
 
             st.subheader("Orders and table bookings")

@@ -4,8 +4,8 @@ Run locally:
     pip install -r requirements-api.txt
     uvicorn api:app --reload --port 8000
 
-Then open http://localhost:8000/docs for API documentation and
-http://localhost:8000/demo for the website-widget demo page.
+Then open http://localhost:8000/demo for the website-widget demo page.
+API docs (/docs) are disabled unless ENABLE_API_DOCS=1 (local dev only).
 
 API keys (Groq/Gemini) are read from environment variables only and are
 never sent to the website widget/browser.
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import time
+import uuid
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, Field
 
+from restaurant_ai.api_security import docs_enabled, parse_allowed_origins, security_headers
+from restaurant_ai.security_log import log_security_event
 from restaurant_ai.api_service import (
     ApiError,
     chat,
@@ -49,19 +52,20 @@ _load_dotenv()
 WIDGET_FILE = BASE_DIR / "widget" / "restaurant-ai-widget.js"
 DEMO_FILE = BASE_DIR / "examples" / "embed-demo.html"
 
+DOCS_ENABLED = docs_enabled()
 app = FastAPI(
     title="Restaurant AI API",
     description="Public chat, menu, order-request and table-booking API for any restaurant/cafe website.",
-    version="0.6.5",
+    version="0.7.0",
+    # Docs expose the full API map: local development only (ENABLE_API_DOCS=1).
+    docs_url="/docs" if DOCS_ENABLED else None,
+    redoc_url="/redoc" if DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if DOCS_ENABLED else None,
 )
 
-# The widget must work on restaurant websites with other domains. For a real
-# production launch, restrict this to known restaurant website domains.
-allowed_origins = [
-    origin.strip().rstrip("/")
-    for origin in os.getenv("ALLOWED_ORIGINS", "*").split(",")
-    if origin.strip()
-]
+# CORS: never "*" by default. Defaults = Dhruv's live website + local dev.
+# Each new restaurant website origin must be added via ALLOWED_ORIGINS.
+allowed_origins = parse_allowed_origins()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
@@ -88,6 +92,7 @@ def rate_limit(request: Request, limit: int = 60, window_seconds: int = 60) -> N
     while times and now - times[0] > window_seconds:
         times.popleft()
     if len(times) >= limit:
+        log_security_event("rate_limit_exceeded", route=route, limit=limit)
         raise HTTPException(
             status_code=429,
             detail="Too many requests. Please wait a minute and try again.",
@@ -154,7 +159,7 @@ def health() -> dict[str, Any]:
     return {
         "service": "Restaurant AI API",
         "status": "ok",
-        "docs": "/docs",
+        "docs": "/docs" if DOCS_ENABLED else "disabled",
         "demo": "/demo",
         "widget": "/widget.js",
     }
@@ -175,18 +180,21 @@ def post_chat(restaurant_id: str, payload: ChatRequest, request: Request) -> dic
 @app.post("/api/restaurants/{restaurant_id}/orders")
 def post_order(restaurant_id: str, payload: OrderRequest, request: Request) -> dict[str, Any]:
     rate_limit(request, limit=20)
-    return _call(
+    result = _call(
         create_order_request,
         restaurant_id,
         payload.customer.model_dump(),
         [item.model_dump() for item in payload.items],
     )
+    log_security_event("order_created", order_id=result.get("order_id") or result.get("id"),
+                       restaurant_id=restaurant_id)
+    return result
 
 
 @app.post("/api/restaurants/{restaurant_id}/bookings")
 def post_booking(restaurant_id: str, payload: BookingRequest, request: Request) -> dict[str, Any]:
     rate_limit(request, limit=20)
-    return _call(
+    result = _call(
         create_booking_request,
         restaurant_id,
         payload.customer.model_dump(),
@@ -195,6 +203,9 @@ def post_booking(restaurant_id: str, payload: BookingRequest, request: Request) 
         payload.guests,
         payload.note,
     )
+    log_security_event("booking_created", booking_id=result.get("booking_id") or result.get("id"),
+                       restaurant_id=restaurant_id)
+    return result
 
 
 @app.get("/widget.js")
@@ -222,12 +233,18 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 @app.middleware("http")
 async def security_and_size_guard(request: Request, call_next):
+    request_id = uuid.uuid4().hex[:16]
+    origin = request.headers.get("origin", "").rstrip("/")
+    if origin and origin not in allowed_origins and request.url.path.startswith("/api/"):
+        log_security_event("cors_origin_rejected", path=request.url.path, request_id=request_id)
     body = await request.body()
     if len(body) > 65_536:
         response = JSONResponse({"detail": "Request body too large."}, status_code=413)
     else:
         response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("Referrer-Policy", "no-referrer")
-    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    for name, value in security_headers(
+        request.url.path, is_https=request.url.scheme == "https"
+    ).items():
+        response.headers.setdefault(name, value)
+    response.headers.setdefault("X-Request-ID", request_id)
     return response

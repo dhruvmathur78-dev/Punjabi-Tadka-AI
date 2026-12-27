@@ -46,15 +46,18 @@ alternative if Railway trial/credit ends.
    - Start: `uvicorn api:app --host 0.0.0.0 --port $PORT`
    - Health check: `/health`
 3. When Render asks for environment variables:
-   - `ALLOWED_ORIGINS` — start with `*` for testing, then change to the
-     Punjabi Tadka website domain after it is live.
+   - `ALLOWED_ORIGINS` — exact website origin(s), comma-separated, e.g.
+     `https://dhruvmathur78-dev.github.io`. Never `*` (it is ignored).
+     Add each new restaurant website origin here before embedding.
+   - `ENVIRONMENT` — `production` (enables HSTS behind the TLS proxy).
+   - Do NOT set `ENABLE_API_DOCS` on the live host — /docs stays off.
    - `GROQ_API_KEY` — leave blank first; add it in the last step.
    - `GEMINI_API_KEY` — optional backup; leave blank if not using.
 4. Deploy and wait for the live URL, for example:
    `https://restaurant-ai-api.onrender.com`
 5. Test these URLs:
    - `/health`
-   - `/docs`
+   - `/docs` — should return 404 on the live host (docs are local-only)
    - `/demo`
    - `/api/restaurants/punjabi-tadka`
    - `/widget.js`
@@ -76,8 +79,9 @@ build/start commands above.
    - Python version: 3.12
    - Secrets: leave blank first; add Groq key in the last step.
 5. Deploy and test Chat, Menu, Order, Book Table, and Admin Panel.
-6. First Admin Panel visit creates the main admin. Use a strong password
-   and do not share it in chat.
+6. First Admin Panel visit creates the main admin. Use a password of at
+   least 12 characters and do not share it in chat. Then turn on MFA in
+   Admin Panel → Login security (MFA) and save the recovery codes.
 
 ## Step 4 — Connect widget to Punjabi Tadka website
 

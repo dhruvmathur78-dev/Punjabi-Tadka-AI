@@ -87,7 +87,7 @@ class Update6PromptTests(unittest.TestCase):
                 fp=io.BytesIO(b'{"error":"rate limit for test-key"}'),
             )
 
-        with self.assertLogs("restaurant_ai.llm", level="WARNING") as logs:
+        with self.assertLogs("restaurant_ai.security", level="INFO") as logs:
             answer = ask_llm(
                 LLMConfig(groq_api_key="test-key"),
                 self.restaurant,
@@ -96,9 +96,9 @@ class Update6PromptTests(unittest.TestCase):
             )
         self.assertIsNone(answer)
         joined = "\n".join(logs.output)
-        self.assertIn("Groq request failed: HTTP 429", joined)
+        self.assertIn('"event":"llm_provider_error"', joined)
+        self.assertIn('"status":429', joined)
         self.assertNotIn("test-key", joined)
-        self.assertIn("[redacted]", joined)
 
     def test_greetings_are_answered(self):
         for question in ("hii", "hello", "namaste", "नमस्ते"):
