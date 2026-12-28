@@ -6,3 +6,5 @@ __pycache__/
 .venv/
 data/orders.json
 data/bookings.json
+data/*.db
+data/*.db-journal

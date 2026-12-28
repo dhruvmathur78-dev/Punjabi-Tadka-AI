@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Restaurant AI — Owner Panel</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#0f1f16;color:#17211a}
+.wrap{max-width:980px;margin:0 auto;padding:20px}
+.hero{color:#fff;padding:26px 6px 14px}.hero h1{margin:0;font-size:30px}.hero p{color:#cfe6d4}
+.card{background:#fff;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #c9d6cc;border-radius:10px;font:inherit;background:#fff;color:#17211a}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 14px}
+button{background:#1b5e20;color:#fff;border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer;margin:12px 8px 0 0}
+button.ghost{background:#e8f2ea;color:#1b5e20}button.danger{background:#b3261e}
+.tabs button{background:#e8f2ea;color:#1b5e20}.tabs button.on{background:#1b5e20;color:#fff}
+.msg{padding:10px 14px;border-radius:10px;margin:10px 0;display:none}.ok{background:#e6f4ea}.err{background:#fdecea}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid #e3ece4;text-align:left}
+code{background:#f2f6f3;padding:10px;border-radius:10px;display:block;overflow:auto;font-size:12px}
+.small{font-size:13px;color:#52655a}.hide{display:none}
+</style></head><body><div class="wrap">
+<div class="hero"><h1>🍽️ Restaurant AI</h1>
+<p>Apna restaurant khud setup karo — details, menu, apni API key, phir ek line ka code apni website par lagao.</p></div>
+<div id="msg" class="msg"></div>
+
+<section id="auth" class="card">
+ <div class="tabs"><button id="tabSignup" class="on">Naya account (Signup)</button>
+ <button id="tabLogin">Login</button></div>
+ <form id="signupForm">
+  <div class="grid"><div><label>Restaurant / Cafe ka naam</label><input id="suName" required maxlength="100" placeholder="e.g. Sharma Cafe"></div>
+  <div><label>Email</label><input id="suEmail" type="email" required></div>
+  <div><label>Password (kam se kam 12 characters)</label><input id="suPass" type="password" required minlength="12"></div></div>
+  <button>Account banao</button>
+ </form>
+ <form id="loginForm" class="hide">
+  <div class="grid"><div><label>Email</label><input id="liEmail" type="email" required></div>
+  <div><label>Password</label><input id="liPass" type="password" required></div></div>
+  <button>Login karo</button>
+ </form>
+</section>
+
+<section id="panel" class="hide">
+ <div class="card"><b id="who"></b> <span class="small" id="rid"></span>
+  <button class="ghost" id="logout" style="float:right;margin:0">Logout</button>
+  <div class="tabs" style="clear:both;padding-top:12px">
+   <button data-tab="profile" class="on">Details / Timing</button><button data-tab="menu">Menu</button>
+   <button data-tab="faq">FAQ</button><button data-tab="setup">Website + API Key</button>
+   <button data-tab="orders">Orders / Bookings</button><button data-tab="admin" id="adminTab" class="hide">Main Admin</button>
+  </div></div>
+
+ <div class="card tabpage" id="page-profile"><h3>Restaurant details</h3>
+  <form id="profileForm"><div class="grid" id="profileFields"></div>
+  <label><input type="checkbox" id="f_parking" style="width:auto"> Parking hai</label>
+  <label><input type="checkbox" id="f_home_delivery" style="width:auto"> Home delivery hai</label>
+  <label><input type="checkbox" id="f_table_booking" style="width:auto"> Table booking hai</label>
+  <label>Widget colour</label><input type="color" id="f_color" style="width:80px;padding:2px">
+  <br><button>Save karo</button></form></div>
+
+ <div class="card tabpage hide" id="page-menu"><h3>Menu dishes</h3><div id="menuList"></div>
+  <h4>Dish add / edit</h4><form id="menuForm"><input type="hidden" id="m_id">
+  <div class="grid">
+   <div><label>Dish naam *</label><input id="m_name" required></div>
+   <div><label>Category</label><input id="m_category" placeholder="Main Course"></div>
+   <div><label>Price ₹</label><input id="m_price" type="number" min="0" step="any"></div>
+   <div><label>Half price ₹</label><input id="m_half" type="number" min="0" step="any"></div>
+   <div><label>Full price ₹</label><input id="m_full" type="number" min="0" step="any"></div>
+   <div><label>Spice</label><select id="m_spice"><option>Mild</option><option selected>Medium</option><option>Spicy</option></select></div>
+  </div>
+  <label><input type="checkbox" id="m_veg" checked style="width:auto"> Veg</label>
+  <label><input type="checkbox" id="m_popular" style="width:auto"> Popular / sabse zyada bikta hai</label>
+  <label><input type="checkbox" id="m_available" checked style="width:auto"> Available hai</label>
+  <label>Description</label><textarea id="m_desc" rows="2"></textarea>
+  <button>Dish save karo</button></form></div>
+
+ <div class="card tabpage hide" id="page-faq"><h3>FAQs (aam sawaal)</h3><div id="faqList"></div>
+  <form id="faqForm"><input type="hidden" id="q_id">
+  <label>Sawaal</label><input id="q_question" required>
+  <label>Jawab</label><textarea id="q_answer" rows="2" required></textarea>
+  <label>Keywords (comma se)</label><input id="q_keywords" placeholder="parking, car">
+  <button>FAQ save karo</button></form></div>
+
+ <div class="card tabpage hide" id="page-setup"><h3>1) Apni website ka domain</h3>
+  <p class="small">Jis website par AI lagana hai uska domain likho, jaise <b>example.com</b>. Sirf wahi website tumhara AI use kar payegi.</p>
+  <form id="domainForm"><label>Domain(s), comma se alag</label><input id="domains" placeholder="example.com, www.example.com">
+  <button>Domain save karo</button></form>
+  <h3>2) Apni API key (Groq ya Gemini — free)</h3>
+  <p class="small">Key encrypted save hoti hai, kabhi website par nahi dikhti. Key na ho to bhi menu/timing ke jawab chalte hain; key se smart AI jawab milte hain.</p>
+  <p id="keyStatus" class="small"></p>
+  <form id="keyForm"><div class="grid">
+   <div><label>Provider</label><select id="k_provider"><option value="groq">Groq</option><option value="gemini">Gemini</option></select></div>
+   <div><label>API key paste karo</label><input id="k_key" type="password" autocomplete="off" placeholder="Apni key yahan paste karo"></div></div>
+   <button>Key save karo</button></form>
+  <button class="ghost" id="keyTest">Key test karo</button>
+  <button class="danger" id="keyDelete">Key hatao</button>
+  <h3>3) Ye ek line apni website me lagao</h3>
+  <p class="small">Website ke har page me <b>&lt;/body&gt;</b> se just pehle paste karo (WordPress: footer me).</p>
+  <code id="embed"></code><button class="ghost" id="copyEmbed">Code copy karo</button></div>
+
+ <div class="card tabpage hide" id="page-orders"><h3>Orders / Bookings</h3><div id="records"></div></div>
+ <div class="card tabpage hide" id="page-admin"><h3>Main Admin — saare restaurants</h3><div id="adminList"></div></div>
+</section></div>
+<script>
+const $=id=>document.getElementById(id);
+let token=sessionStorage.getItem('rai_token')||'', me=null, view=null;
+function msg(text,ok=true){const m=$('msg');m.textContent=text;m.className='msg '+(ok?'ok':'err');m.style.display='block';window.scrollTo(0,0)}
+async function api(path,opts={}){const r=await fetch(path,{method:opts.method||'GET',
+ headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+ body:opts.body?JSON.stringify(opts.body):undefined});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||'Kuch galat hua, dobara try karo');return d}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('tabSignup').onclick=()=>{$('signupForm').classList.remove('hide');$('loginForm').classList.add('hide');$('tabSignup').classList.add('on');$('tabLogin').classList.remove('on')};
+$('tabLogin').onclick=()=>{$('loginForm').classList.remove('hide');$('signupForm').classList.add('hide');$('tabLogin').classList.add('on');$('tabSignup').classList.remove('on')};
+$('signupForm').onsubmit=async e=>{e.preventDefault();try{
+ await api('/api/auth/signup',{method:'POST',body:{email:$('suEmail').value,password:$('suPass').value,restaurant_name:$('suName').value}});
+ const d=await api('/api/auth/login',{method:'POST',body:{email:$('suEmail').value,password:$('suPass').value}});
+ token=d.token;sessionStorage.setItem('rai_token',token);await load();msg('Account ban gaya! Ab details + menu bharo.')}catch(err){msg(err.message,false)}};
+$('loginForm').onsubmit=async e=>{e.preventDefault();try{
+ const d=await api('/api/auth/login',{method:'POST',body:{email:$('liEmail').value,password:$('liPass').value}});
+ token=d.token;sessionStorage.setItem('rai_token',token);await load()}catch(err){msg(err.message,false)}};
+$('logout').onclick=async()=>{try{await api('/api/auth/logout',{method:'POST',body:{}})}catch(e){}
+ token='';sessionStorage.removeItem('rai_token');location.reload()};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('.tabpage').forEach(p=>p.classList.add('hide'));
+ $('page-'+b.dataset.tab).classList.remove('hide');
+ if(b.dataset.tab==='orders')loadRecords();if(b.dataset.tab==='admin')loadAdmin();});
+const FIELDS=[['name','Restaurant naam'],['tagline','Tagline'],['type','Type (Pure Veg / Cafe…)'],
+ ['opening_time','Khulne ka time (11:00 AM)'],['closing_time','Band hone ka time (11:00 PM)'],
+ ['address','Address'],['location_url','Google Maps link'],['phone','Phone / WhatsApp'],
+ ['email','Email'],['rating','Rating'],['seating_capacity','Seating capacity'],
+ ['parking_details','Parking details'],['description','Description'],['booking_details','Booking details']];
+async function load(){me=await api('/api/auth/me');$('auth').classList.add('hide');$('panel').classList.remove('hide');
+ $('who').textContent=me.email;$('adminTab').classList.toggle('hide',me.role!=='super_admin');
+ if(me.role==='super_admin'){$('rid').textContent='— Main Admin';document.querySelector('[data-tab="admin"]').click();return}
+ view=await api('/api/owner/restaurant');$('rid').textContent='— ID: '+view.restaurant_id;
+ $('profileFields').innerHTML=FIELDS.map(([k,label])=>
+  `<div><label>${label}</label><input id="f_${k}" value="${esc(view.profile[k]??'')}"></div>`).join('');
+ ['parking','home_delivery','table_booking'].forEach(k=>$('f_'+k).checked=!!view.profile[k]);
+ $('f_color').value=view.widget_color||'#1b5e20';
+ $('domains').value=(view.domains||[]).map(d=>d.replace(/^https?:\/\//,'')).join(', ');
+ $('embed').textContent=view.embed_code;renderKey();renderMenu();renderFaqs();}
+function renderKey(){const k=view.api_key;$('keyStatus').textContent=k.configured?
+ `Key saved hai: ${k.provider} (${k.masked})`:'Abhi koi key saved nahi hai — local answers chal rahe hain.'}
+function renderMenu(){$('menuList').innerHTML=view.menu.length?
+ '<table><tr><th>Dish</th><th>Category</th><th>Price</th><th></th></tr>'+view.menu.map(i=>
+ `<tr><td>${esc(i.name)}${i.popular?' ⭐':''}</td><td>${esc(i.category)}</td>
+  <td>${i.price_half&&i.price_full?`Half ₹${i.price_half} / Full ₹${i.price_full}`:'₹'+(i.price||0)}</td>
+  <td><button class="ghost" onclick="editDish('${i.id}')">Edit</button>
+  <button class="danger" onclick="delDish('${i.id}')">Delete</button></td></tr>`).join('')+'</table>'
+ :'<p class="small">Abhi menu khaali hai — pehli dish add karo.</p>'}
+window.editDish=id=>{const i=view.menu.find(x=>x.id===id);if(!i)return;
+ $('m_id').value=i.id;$('m_name').value=i.name;$('m_category').value=i.category||'';
+ $('m_price').value=i.price||'';$('m_half').value=i.price_half||'';$('m_full').value=i.price_full||'';
+ $('m_spice').value=i.spice_level||'Medium';$('m_veg').checked=i.veg!==false;
+ $('m_popular').checked=!!i.popular;$('m_available').checked=i.available!==false;$('m_desc').value=i.description||''};
+window.delDish=async id=>{if(!confirm('Dish delete karein?'))return;
+ try{await api('/api/owner/menu/'+id,{method:'DELETE'});await load();msg('Dish delete ho gayi.')}catch(e){msg(e.message,false)}};
+function renderFaqs(){$('faqList').innerHTML=view.faqs.length?view.faqs.map(f=>
+ `<p><b>${esc(f.question)}</b><br>${esc(f.answer)}
+  <button class="danger" onclick="delFaq('${f.id}')">Delete</button></p>`).join('')
+ :'<p class="small">Abhi FAQ nahi hain.</p>'}
+window.delFaq=async id=>{try{await api('/api/owner/faqs/'+id,{method:'DELETE'});await load()}catch(e){msg(e.message,false)}};
+$('profileForm').onsubmit=async e=>{e.preventDefault();const body={widget_color:$('f_color').value};
+ FIELDS.forEach(([k])=>body[k]=$('f_'+k).value);
+ ['parking','home_delivery','table_booking'].forEach(k=>body[k]=$('f_'+k).checked);
+ body.seating_capacity=parseInt(body.seating_capacity||'0',10)||0;
+ try{await api('/api/owner/restaurant',{method:'PUT',body});await load();msg('Details save ho gayi.')}catch(err){msg(err.message,false)}};
+$('menuForm').onsubmit=async e=>{e.preventDefault();try{
+ await api('/api/owner/menu',{method:'POST',body:{id:$('m_id').value,name:$('m_name').value,
+ category:$('m_category').value,price:+$('m_price').value||0,price_half:+$('m_half').value||0,
+ price_full:+$('m_full').value||0,spice_level:$('m_spice').value,veg:$('m_veg').checked,
+ popular:$('m_popular').checked,available:$('m_available').checked,description:$('m_desc').value}});
+ e.target.reset();$('m_id').value='';await load();msg('Dish save ho gayi.')}catch(err){msg(err.message,false)}};
+$('faqForm').onsubmit=async e=>{e.preventDefault();try{
+ await api('/api/owner/faqs',{method:'POST',body:{id:$('q_id').value,question:$('q_question').value,
+ answer:$('q_answer').value,keywords:$('q_keywords').value}});
+ e.target.reset();$('q_id').value='';await load();msg('FAQ save ho gaya.')}catch(err){msg(err.message,false)}};
+$('domainForm').onsubmit=async e=>{e.preventDefault();try{
+ const d=await api('/api/owner/domains',{method:'PUT',body:{domains:$('domains').value.split(',')}});
+ msg('Domain save: '+d.domains.join(', '));await load()}catch(err){msg(err.message,false)}};
+$('keyForm').onsubmit=async e=>{e.preventDefault();try{
+ await api('/api/owner/api-key',{method:'POST',body:{provider:$('k_provider').value,api_key:$('k_key').value}});
+ $('k_key').value='';await load();msg('Key encrypted save ho gayi. Ab test karo.')}catch(err){msg(err.message,false)}};
+$('keyTest').onclick=async()=>{try{const d=await api('/api/owner/api-key/test',{method:'POST',body:{}});
+ msg(d.message,d.ok)}catch(e){msg(e.message,false)}};
+$('keyDelete').onclick=async()=>{if(!confirm('Key hata dein?'))return;
+ try{await api('/api/owner/api-key',{method:'DELETE'});await load();msg('Key hata di.')}catch(e){msg(e.message,false)}};
+$('copyEmbed').onclick=()=>navigator.clipboard.writeText($('embed').textContent).then(()=>msg('Code copy ho gaya!'));
+async function loadRecords(){try{const d=await api('/api/owner/records');
+ $('records').innerHTML='<h4>Orders</h4>'+(d.orders.length?d.orders.map(o=>
+  `<p><b>${esc(o.id)}</b> — ${esc(o.customer?.name)} (${esc(o.customer?.phone)}) — ₹${o.total} — ${esc(o.status)}</p>`).join(''):'<p class="small">Abhi order nahi.</p>')
+  +'<h4>Bookings</h4>'+(d.bookings.length?d.bookings.map(b=>
+  `<p><b>${esc(b.id)}</b> — ${esc(b.customer?.name)} — ${esc(b.date)} ${esc(b.time)} — ${b.guests} guests — ${esc(b.status)}</p>`).join(''):'<p class="small">Abhi booking nahi.</p>');
+ }catch(e){msg(e.message,false)}}
+async function loadAdmin(){try{const rows=await api('/api/admin/restaurants');
+ $('adminList').innerHTML='<table><tr><th>Restaurant</th><th>Owner</th><th>Chats/Orders</th><th>Key</th><th>Status</th><th></th></tr>'
+ +rows.map(r=>`<tr><td>${esc(r.name)}<br><span class="small">${esc(r.id)}${r.is_demo?' (demo)':''}</span></td>
+  <td>${esc(r.owner_email||'—')}</td><td>${r.usage.chat}/${r.usage.order}</td>
+  <td>${esc(r.api_key_provider||'—')}</td><td>${r.enabled?'ON':'OFF'}</td>
+  <td><button class="${r.enabled?'danger':'ghost'}" onclick="toggleRest('${r.id}',${!r.enabled})">${r.enabled?'Band karo':'Chalu karo'}</button></td></tr>`).join('')+'</table>';
+ }catch(e){msg(e.message,false)}}
+window.toggleRest=async(id,on)=>{try{await api(`/api/admin/restaurants/${id}/${on?'enable':'disable'}`,{method:'POST',body:{}});
+ loadAdmin()}catch(e){msg(e.message,false)}};
+if(token)load().catch(()=>{token='';sessionStorage.removeItem('rai_token')});
+</script></body></html>

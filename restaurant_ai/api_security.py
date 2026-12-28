@@ -87,9 +87,9 @@ def security_headers(
             "default-src 'none'; base-uri 'none'; form-action 'none'"
         )
         headers["Cross-Origin-Resource-Policy"] = "cross-origin"
-    elif path == "/demo":
+    elif path in {"/demo", "/owner", "/signup", "/admin"}:
         headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; "
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; "
             "style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; "
             "connect-src 'self'; font-src 'self' data:; object-src 'none'; "
             "base-uri 'self'; form-action 'self'; frame-ancestors 'self'"

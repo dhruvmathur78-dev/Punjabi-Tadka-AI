@@ -162,3 +162,27 @@ only for open-ended questions local data cannot answer.
 Move restaurants, admin users, orders, and bookings to a shared database
 such as Supabase/Postgres, then make Streamlit Admin Panel and FastAPI read
 and write the same database. After that, add notifications and payment.
+
+
+## Update 7 self-service — deploy steps (Dhruv-last, keys last)
+
+Status: built and tested locally only; the live site still runs the previous
+version until Dhruv approves push/deploy.
+
+1. **Database (free, no card):** create a free Supabase project, run
+   `docs/supabase_schema.sql` in its SQL Editor, and set `DATABASE_URL` on
+   the API host. Until this adapter step is done the app uses local SQLite
+   (`data/restaurant_ai.db`), which can reset on host restart — fine for
+   demo, not for real tenants.
+2. **ENCRYPTION_KEY:** generate a Fernet key and set it in host variables
+   only (command in `.env.example`). Without it a labelled dev-only secret
+   is used; never run real restaurants that way. Losing this key means
+   saved owner API keys cannot be decrypted (owners re-paste their key).
+3. **Main admin (Dhruv only):** set `SUPER_ADMIN_EMAIL` and
+   `SUPER_ADMIN_PASSWORD_HASH` (hash only, never a plain password) in host
+   variables. Public signup can only create restaurant owners.
+4. Push/deploy after Dhruv's OK, then test: `/owner` signup with a test
+   restaurant, add menu + domain + own key, embed on a test page, confirm
+   another domain is blocked and Punjabi Tadka demo still answers.
+5. Owner API keys are entered by each owner in `/owner` only — never in
+   chat, GitHub, or the embed code.

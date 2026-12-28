@@ -28,6 +28,7 @@ from restaurant_ai.orders import (
     dish_variants,
     validate_booking,
 )
+from restaurant_ai import db as tenant_db
 from restaurant_ai.records import BOOKINGS_FILE, ORDERS_FILE, create_booking, create_order
 from restaurant_ai.storage import get_restaurant, load_data
 
@@ -41,10 +42,35 @@ class ApiError(ValueError):
 
 
 def _restaurant_or_404(restaurant_id: str, data: dict[str, Any] | None = None) -> dict[str, Any]:
-    restaurant = get_restaurant(data or load_data(), restaurant_id)
+    if data is not None:
+        restaurant = get_restaurant(data, restaurant_id)
+    else:
+        # Update 7: self-service restaurants live in the DB (demo migrated
+        # there too); JSON remains the fallback if the DB is unavailable.
+        restaurant = tenant_db.get_db_restaurant(restaurant_id)
+        if restaurant is None:
+            restaurant = get_restaurant(load_data(), restaurant_id)
     if not restaurant:
         raise ApiError("Restaurant not found. Please check the restaurant ID.", 404)
+    if restaurant.get("enabled") is False:
+        raise ApiError("This restaurant's AI is currently switched off.", 403)
     return restaurant
+
+
+def _llm_config_for(restaurant: dict[str, Any]) -> LLMConfig:
+    """Owner's own key first; env key only for demo/super-owned restaurants."""
+    saved = tenant_db.decrypt_api_key(str(restaurant.get("id") or ""))
+    if saved:
+        provider, key = saved
+        return LLMConfig(
+            groq_api_key=key if provider == "groq" else "",
+            groq_model=os.getenv("GROQ_MODEL", DEFAULT_GROQ_MODEL),
+            gemini_api_key=key if provider == "gemini" else "",
+            gemini_model=os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL),
+        )
+    if restaurant.get("is_demo") or not restaurant.get("owner_id"):
+        return _llm_config_from_env()
+    return LLMConfig()  # No own key yet: local answers only, never Dhruv's key.
 
 
 def public_restaurant(
@@ -108,13 +134,15 @@ def chat(
         for item in (history or [])[-6:]
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"}
     ]
+    if data is None:
+        tenant_db.bump_usage(restaurant_id, "chat")
     return {
         "restaurant_id": restaurant_id,
         "answer": answer_question(
             restaurant,
             question,
             history=safe_history,
-            llm_config=_llm_config_from_env(),
+            llm_config=_llm_config_for(restaurant) if data is None else _llm_config_from_env(),
         ),
     }
 
@@ -235,6 +263,8 @@ def create_order_request(
         )
     except ValueError as error:
         raise ApiError(str(error), 409) from None
+    if data is None:
+        tenant_db.bump_usage(restaurant_id, "order")
     return {
         "order_id": order["id"],
         "status": order["status"],
@@ -304,6 +334,8 @@ def create_booking_request(
         )
     except ValueError as error:
         raise ApiError(str(error), 409) from None
+    if data is None:
+        tenant_db.bump_usage(restaurant_id, "booking")
     return {
         "booking_id": booking["id"],
         "status": booking["status"],

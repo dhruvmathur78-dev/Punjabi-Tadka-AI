@@ -18,6 +18,12 @@ Punjabi Tadka is included as the demo restaurant with a full 141-item menu.
   open-ended questions, with safe fallback
 - FastAPI backend with server-side order price calculation
 - Private order/booking records, never committed to GitHub
+- **Update 7 self-service (local, not live yet):** a new restaurant signs up
+  itself at `/owner`, fills details/timing/menu/FAQs/domain, adds its own
+  Groq/Gemini API key (encrypted, never shown), and gets a one-line embed
+  code; its registered domain is auto-allowed for its widget only. Dhruv's
+  main admin panel lists all restaurants and can switch any off; each owner
+  sees only their own restaurant. See REPORT_UPDATE_7.md.
 
 ## Deployment
 
